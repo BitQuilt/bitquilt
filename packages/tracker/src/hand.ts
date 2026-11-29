@@ -2,8 +2,9 @@
  * What the tracker hands a key (PROTOCOL.md, The tracker; CORE.md section 7; QX-5): the piece assisted next picks for
  * it on one problem, with the seams between the readings that stand (QX-19 section 4) and its brief filled from the
  * squares its inputs inherit (QX-23 section 3), and the offer across the problems here, each piece the one next would
- * name. Both leave out the pieces one rule keeps from the key, `excludedFor`, and hold what they hand out for that key
- * a minute, so two clients here are not handed the same piece at once. A function here takes the hand-out's part of
+ * name. Both leave out the pieces one rule keeps from the key, `excludedFor`, keep for last a piece only the asker's
+ * vendor has read, `keptForLast`, and hold what they hand out for that key a minute, so two clients here are not handed
+ * the same piece at once. A function here takes the hand-out's part of
  * the tracker's context, `Reads`, the store alone, or the query alone.
  */
 import type { ServerResponse } from 'node:http';
@@ -19,6 +20,7 @@ import {
   briefOver,
   isAddress,
   next,
+  vendorOf,
 } from '@bitquilt/core';
 import type { Layer } from './challenge.js';
 import { Refusal, json } from './http.js';
@@ -83,6 +85,32 @@ function excludedFor(
   return { exclude, unaffordable };
 }
 
+/**
+ * The pieces a reading of the asker's vendor could not count on, kept for last, as docs/PROTOCOL.md says of assisted
+ * next. "for agree: two valid reveals from unrelated roots of different vendors that agree on the agree fields"
+ * (CORE.md section 6): on an agree piece that waits on a second reading, where every reading that stands is of the
+ * asker's vendor, one more from that vendor makes no square. Such a piece is left out while this key can be handed any other piece of the problem,
+ * and handed where it can be handed no other, so no reading is refused and none is spent where another piece would
+ * have counted. The core's own order prefers a piece the vendor has not read only where the pieces that wait on a
+ * second reading outnumber the open ones, and falls back on one the vendor has read while open pieces remain.
+ */
+function keptForLast(pl: ProblemLayer, key: Address, client: Client, at: string, exclude: Set<Hash>): Set<Hash> {
+  const vendor = vendorOf(client.model);
+  const same = pl.fold.pieces
+    .filter(
+      (v) =>
+        (v.state === 'needs_verify' || v.state === 'disputed') &&
+        pl.byHash.get(v.piece.hash)?.kind.kind === 'agree' &&
+        v.reveals.length > 0 &&
+        v.reveals.every((r) => r.vendor === vendor) &&
+        !exclude.has(v.piece.hash),
+    )
+    .map((v) => v.piece.hash);
+  if (same.length === 0) return exclude;
+  const without = new Set<Hash>([...exclude, ...same]);
+  return next(pl.fold, key, client, at, { exclude: without }) ? without : exclude;
+}
+
 /** Assisted next (CORE.md): the piece this tracker hands the key on one problem, held for it a minute. */
 export function assisted(cx: Reads, res: ServerResponse, hash: Hash, query: URLSearchParams): void {
   const { store, now, layer, hidden, inputFor } = cx;
@@ -115,7 +143,8 @@ export function assisted(cx: Reads, res: ServerResponse, hash: Hash, query: URLS
     for (const v of state.pieces)
       if ((v.state !== 'needs_verify' && v.state !== 'disputed') || pl.byHash.get(v.piece.hash)?.record)
         exclude.add(v.piece.hash);
-  const pick = next(state, key, client, at, { exclude });
+  // A piece only the asker's vendor has read is kept for last: its reading there would make no square.
+  const pick = next(state, key, client, at, { exclude: keptForLast(pl, key, client, at, exclude) });
   if (!pick) {
     json(res, 200, { piece: null, unaffordable });
     return;
@@ -177,7 +206,8 @@ export function offer(cx: Reads, res: ServerResponse, query: URLSearchParams): v
     client,
     at,
     count,
-    (_h, pl, input) => excludedFor(store, layered, pl, input, key, client, at).exclude,
+    (_h, pl, input) =>
+      keptForLast(pl, key, client, at, excludedFor(store, layered, pl, input, key, client, at).exclude),
     firstSeeder
       ? (_h, pl) => seedInfo(pl.receipts, pl.fold, at).seeders.has(pl.fold.rootOf(firstSeeder, at))
       : undefined,
