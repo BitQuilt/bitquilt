@@ -46,7 +46,8 @@ describe('a piece only the asker’s vendor has read is kept for last', () => {
     const r = await post('/p', { envelope: envelope(owner, 'paper', pieces) });
     expect(r.status, await r.clone().text()).toBe(201);
     P = ((await r.json()) as { hash: Hash }).hash;
-    // One key of one vendor reads two of the three pieces, so the pieces that wait on a second reading outnumber the open.
+    // One key of one vendor reads two of the three pieces, so the pieces that wait on a second reading outnumber
+    // the open.
     for (const name of ['one', 'two']) {
       const ret = { verdict: 'supports' };
       const nonce = newNonce();
