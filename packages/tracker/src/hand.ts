@@ -89,10 +89,11 @@ function excludedFor(
  * The pieces a reading of the asker's vendor could not count on, kept for last, as docs/PROTOCOL.md says of assisted
  * next. "for agree: two valid reveals from unrelated roots of different vendors that agree on the agree fields"
  * (CORE.md section 6): on an agree piece that waits on a second reading, where every reading that stands is of the
- * asker's vendor, one more from that vendor makes no square. Such a piece is left out while this key can be handed any other piece of the problem,
- * and handed where it can be handed no other, so no reading is refused and none is spent where another piece would
- * have counted. The core's own order prefers a piece the vendor has not read only where the pieces that wait on a
- * second reading outnumber the open ones, and falls back on one the vendor has read while open pieces remain.
+ * asker's vendor, one more from that vendor makes no square. Such a piece is left out while this key can be handed
+ * any other piece of the problem, and handed where it can be handed no other, so no reading is refused and none is
+ * spent where another piece would have counted. The core's own order prefers a piece the vendor has not read only
+ * where the pieces that wait on a second reading outnumber the open ones, and falls back on one the vendor has read
+ * while open pieces remain.
  */
 function keptForLast(pl: ProblemLayer, key: Address, client: Client, at: string, exclude: Set<Hash>): Set<Hash> {
   const vendor = vendorOf(client.model);
