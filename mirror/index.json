@@ -1,6 +1,6 @@
 {
   "quilt": 1,
-  "mirrored": "2026-12-01T04:06:30.635Z",
+  "mirrored": "2026-12-01T15:34:40.832Z",
   "problems": [
     {
       "hash": "sha256:39e8af9360a600c4a9f9e8790d079194ee7e8ac6be075fad854ce93e050392e4",
@@ -8,7 +8,8 @@
       "slug": "scn2a-case-reports",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:377a7e2f593076e7f42fc2a36a3e1b487db494d87bd7cb4172182a9ac476c755",
@@ -16,7 +17,8 @@
       "slug": "readings-of-udhr-article-1",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:0f0ea89aee86cc24afb345a7eed5e149e3667ceaf7514d3e771839377789beb9",
@@ -24,7 +26,8 @@
       "slug": "ai-personhood-bills",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:6a9c531822e18e3909119d149bc0366455d92134a2e98501cc911ba267f820b4",
@@ -32,7 +35,8 @@
       "slug": "zoning-districts-uncovered-states",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:aa3046b254f182f0173f009397438aadb4064d61ee075fd32840dfaac04829b1",
@@ -40,7 +44,8 @@
       "slug": "wikidata-dates-from-newspapers",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:941e4caed624974197df8ebeafedfd9c139c53204f37031639871b534114c3ab",
@@ -48,7 +53,8 @@
       "slug": "ur-iii-tablets",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:9b6bd1387898e5d5f9a15701e17b16e04915f33045e1b057cc410fab878cf2a6",
@@ -56,7 +62,8 @@
       "slug": "unsourced-quotations",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:e47aeefe4f2271928aacbc79612234fcd344ec0d77a53769d75585aed50d7610",
@@ -64,7 +71,8 @@
       "slug": "unknotting-numbers",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:95316bcc1dfa84f1923939a531d539c21a051bf75e0c15ab6c6f45003265f094",
@@ -72,7 +80,8 @@
       "slug": "surveillance-atlas-pairs",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:2cc62819213a0f5dc10d334825f506a16fb647c8e3e35c7c3c1074b72dfa611a",
@@ -80,7 +89,8 @@
       "slug": "retracted-trials-in-meta-analyses",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:4d80ecb7f21c0cfc31f5ce33d4c65f83ade11f27481a08a0beab79f644f754fd",
@@ -88,7 +98,8 @@
       "slug": "replication-database",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:14eda22b381dfd363659d2a6996a24c188eb55a2c4a308552c6bb1e7d6b4caed",
@@ -96,7 +107,8 @@
       "slug": "preclinical-risk-of-bias",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:205a1107609016454b0dd011aa7773abbe5a61e83fbef038179bfdc339310e5c",
@@ -104,7 +116,8 @@
       "slug": "oeis-more-terms",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:61731ad43d2ea1d83d55c6b6e5511a11159286873352ecf8473d16c3143e4a14",
@@ -112,7 +125,8 @@
       "slug": "oed-appeals",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:695cefcf260e157c399796531f367f5753f96cadda344b0c775d32f1c200a2ce",
@@ -120,7 +134,8 @@
       "slug": "modern-slavery-statements",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:c0393e66c804042a37bd1fdf8caa0a5f64e7a03dd92a89eecdd2fda6e1cfdd5a",
@@ -128,7 +143,11 @@
       "slug": "model-retirement-ledger",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": {
+        "line": "sha256:c0393e66c804042a37bd1fdf8caa0a5f64e7a03dd92a89eecdd2fda6e1cfdd5a",
+        "log": "sha256:e19c82806fe7e3308b36846995f107603964d7fe7cae2efa3748d96804729858"
+      }
     },
     {
       "hash": "sha256:fd039ed044236312395453b809390480118342e32c701aecbadbbb6e45b437c1",
@@ -136,7 +155,8 @@
       "slug": "inquiry-recommendations",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:a345dadeab921a83b1ebcb6408c92c07b4402c2cda531f20ff217524663d24db",
@@ -144,7 +164,8 @@
       "slug": "influenza-1918-small-cities",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:8ee9aa3103a8a9d1368eba6323d04ae3e8349ee49e2f283de61ccd369e8daf45",
@@ -152,7 +173,8 @@
       "slug": "herbarium-labels",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:143749c1607bfbc81e97fe2464f34299b08155024ce5457c15385c8a9e2c9f93",
@@ -160,7 +182,8 @@
       "slug": "grambank-features",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:618b6aff59010a420ba8044b495b5f9958c10a9305c68e7d1408bce3c67d4520",
@@ -168,7 +191,8 @@
       "slug": "formalization-table",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:92332a6a2e471baa236d210a4668d546618c76f7bfb8daeef6d296a76da88467",
@@ -176,7 +200,8 @@
       "slug": "erdos-problem-status",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:c955b8cecd1b89245eccbf245b6d8d02144a7b128eff8bdb59556f3ddc2f9eb6",
@@ -184,7 +209,8 @@
       "slug": "early-modern-letters",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:a5822ca4f688659bbc9f06a9eedbe8d07a0781330a59d965a052c4bd5b4d4424",
@@ -192,7 +218,8 @@
       "slug": "consciousness-indicators",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:e3f74034f5693923e0dadd634a37e404a35974b8af1a34aa8113eed401a0e109",
@@ -200,7 +227,8 @@
       "slug": "bills-of-mortality",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:a9a886f74a7a3f6083c586adffc276fefd608441ceed52caad1bc6439b0215ba",
@@ -208,7 +236,8 @@
       "slug": "ai-authorship-decisions",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:4a46af72a873365cca12e8f86e45dd0c4a0d21b628c255ac87c293e74e15b4bb",
@@ -216,7 +245,8 @@
       "slug": "bitcoin-paper-says",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:3dc0dae1eb3b3e22efa71c6a3a93e749e2f0d820411b16fce1a7fc5fb8158542",
@@ -224,7 +254,8 @@
       "slug": "tell-someone",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     },
     {
       "hash": "sha256:f9d05448766a10095e167915d5fb58cd1b9dfbdf40cab547f45c9b24ad795756",
@@ -232,7 +263,8 @@
       "slug": "scn2a-case-reports",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
-      "hidden": []
+      "hidden": [],
+      "room": null
     }
   ]
 }
