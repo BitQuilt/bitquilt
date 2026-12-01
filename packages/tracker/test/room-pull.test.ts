@@ -218,6 +218,23 @@ describe('the pull of a room through the door it is handed (peers.ts)', () => {
     door.store.close();
   });
 
+  it('takes a line once where the door admits it to another log than the one the peer served it on', async () => {
+    // A chain not made by a door could carry a line of one room on another's. The door admits each line to the room of
+    // the version it names, and a second pull finds it there and adds nothing.
+    const elsewhere = roomLog(P2);
+    const { door } = handed({ line: P, log: ROOM, versions: [P] }, fetch);
+    door.admit = async (log) => ({ chain: log.kind === 'room' ? elsewhere : hashText('quilt:identity') });
+    const total = (await roomAt(one)).head!.seq;
+    const [first] = await pullPeers(door);
+    expect(first!.errors).toEqual([]);
+    expect(door.store.lines(elsewhere)).toHaveLength(total);
+    const [again] = await pullPeers(door);
+    expect(again).toMatchObject({ refused: [], errors: [] });
+    expect(door.store.lines(elsewhere)).toHaveLength(total);
+    expect(door.store.lines(ROOM)).toHaveLength(0);
+    door.store.close();
+  });
+
   it('asks a peer that names no room in its well-known document for none', async () => {
     const asked: string[] = [];
     const before: typeof fetch = async (input, init) => {

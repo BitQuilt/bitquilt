@@ -177,6 +177,9 @@ async function pullLog(
     const log = logOf(event);
     try {
       const admitted = await admit(log, event, personSeat);
+      // A line of a room is admitted to the room of the version it names, which a chain not made by a door could set
+      // apart from the room it was served on. A line that room already holds is not taken a second time.
+      if (admitted.chain !== chain && store.hasEvent(admitted.chain, id)) continue;
       const appended = store.appendPulled(admitted.chain, event, id, [
         ...line.received,
         { by: url, at: now(), ...(admitted.word ?? {}) },
