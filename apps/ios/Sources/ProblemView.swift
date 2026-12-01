@@ -1,6 +1,7 @@
 // One problem: the owner's statement of when it is done, quoted as theirs, the map of its pieces, with the ones the
-// person's Claude read or holds marked and the map read again as their Claude's work changes, and the two sentences
-// that send the person's Claude to it, or, until their Claude is connected, the way back to the welcome.
+// person's Claude read or holds marked and the map read again as their Claude's work changes, the two sentences
+// that send the person's Claude to it, or, until their Claude is connected, the way back to the welcome, and under
+// them the problem's room, what has been said beside the work (Room.swift).
 import SwiftUI
 
 struct ProblemView: View {
@@ -9,6 +10,8 @@ struct ProblemView: View {
     @State private var pieces: [Piece] = []
     @State private var chosen: Piece?
     @State private var trouble: String?
+    /// How many times the map was read: the room under it is read again each time.
+    @State private var reads = 0
 
     private var link: String { Tracker.link(to: problem) }
     /// The two sentences that send the person's Claude here: to take a piece, and to say what the problem asks.
@@ -79,6 +82,8 @@ struct ProblemView: View {
                             .font(Typeface.text(14, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
                     }
                 }
+
+                RoomSection(problem: problem, tick: reads)
             }
             .padding(20)
             .padding(.bottom, 60)
@@ -93,6 +98,7 @@ struct ProblemView: View {
     }
 
     private func load() async {
+        reads += 1
         // The map as the phone last read it, until it is read again (Kept.swift).
         if pieces.isEmpty, let kept: [Piece] = Kept.read("state-\(problem.problem)") { pieces = kept }
         do {

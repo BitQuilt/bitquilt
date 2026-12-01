@@ -1,6 +1,6 @@
-// The tracker as this app reads it: the join, a person's sheet, the problems and one problem's map, a key's work, the
-// root a key counts for, and the identity log this phone's root posts to (docs/PROTOCOL.md, Routes and The on-ramp's
-// routes).
+// The tracker as this app reads it: the join, a person's sheet, the problems and one problem's map and room, a key's
+// work, the root a key counts for, and the identity log this phone's root posts to (docs/PROTOCOL.md, Routes and The
+// on-ramp's routes).
 import Foundation
 
 /// A problem as the tracker's search lists it.
@@ -38,6 +38,53 @@ struct Piece: Codable, Identifiable, Hashable {
 
 struct ProblemState: Decodable {
     let pieces: [Piece]
+}
+
+/// One line of a problem's room as the tracker tells it at /p/<hash>/room (docs/ext/QX-25.md, section 5): its number,
+/// when it was first received, the key that signed it and the root that key counts for, the name the root chose, the
+/// vendor and the model the line says it is, the name of the piece it is about, the line it answers, and what it
+/// says. The text is nil where the tracker's keeper took the line down, and `hidden` then says who did and why.
+struct RoomLine: Codable, Identifiable, Hashable {
+    /// The line this one answers: its number, or nil where the tracker's page does not number it.
+    struct Answered: Codable, Hashable {
+        let n: Int?
+    }
+
+    struct Down: Codable, Hashable {
+        let by: String
+        let why: String
+    }
+
+    let n: Int
+    let at: String
+    let key: String
+    let root: String
+    let signer: String?
+    let vendor: String
+    let model: String
+    let name: String?
+    let to: Answered?
+    let text: String?
+    let hidden: Down?
+
+    var id: Int { n }
+}
+
+/// A page of a problem's room: the head of its log, whose number is how many lines the room holds, and the lines of
+/// the page, oldest first.
+struct Room: Codable {
+    struct Head: Codable {
+        let seq: Int
+    }
+
+    /// How many lines the app asks for at a time.
+    static let page = 20
+
+    let head: Head?
+    let lines: [RoomLine]
+
+    /// How many lines have been said in the room.
+    var said: Int { head?.seq ?? 0 }
 }
 
 /// A sentence a person says to their AI, as the sheet gives it.
@@ -225,6 +272,13 @@ struct Tracker {
 
     static func state(of problem: String) async throws -> ProblemState {
         try await answer(URLRequest(url: base.appending(path: "p/\(problem)/state")))
+    }
+
+    /// A page of a problem's room: the latest lines, or the ones before the line `before` numbers.
+    static func room(of problem: String, before: Int? = nil) async throws -> Room {
+        var asked = [URLQueryItem(name: "limit", value: String(Room.page))]
+        if let before { asked.append(URLQueryItem(name: "before", value: String(before))) }
+        return try await answer(URLRequest(url: base.appending(path: "p/\(problem)/room").appending(queryItems: asked)))
     }
 
     /// The page of one square, which anyone can open and check.
