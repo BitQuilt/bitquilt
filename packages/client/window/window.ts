@@ -16,9 +16,10 @@
  * ask handed, so the person's app shows their AI has it and no other card offers it. An ask is left from another app
  * while this chat stands, so the strip is read again when the card comes back into view and while it is on screen.
  *
- * Five views, as Napster had its tabs: Search, Problem (the map), Hot list (the keys followed), Library (what this
- * home keeps and serves), Me; and a status line with the swarm's totals, each problem counted once however many doors
- * hold it.
+ * Five views, as Napster had its tabs: Search, Problem (the map, and under it the problem's room, QX-25), Hot list
+ * (the keys followed), Library (what this home keeps and serves), Me; and a status line with the swarm's totals, each
+ * problem counted once however many doors hold it. A room's lines are other people's words: the card sets them as
+ * text for the person to read and hands none of them to the person's AI, which reads a room through quilt_room.
  *
  * The same document stands on a site, where no chat holds it: the on-ramp serves it at /window, and `?reader=` names
  * the route beside it that answers the read-only ops over the tracker's own view, so bitquilt.org frames the live
@@ -48,6 +49,9 @@ import type {
   PieceRow,
   Phrases,
   ProblemMap,
+  RoomPageView,
+  RoomRow,
+  RoomView,
   Row,
   Searched,
   Totals,
@@ -65,6 +69,11 @@ const state = {
   query: '',
   rows: null as Row[] | null,
   opened: null as ProblemMap | null,
+  /**
+   * The room of the problem opened, as far back as the card has read it: the page that came with the map, and the
+   * earlier lines asked for since.
+   */
+  room: null as RoomPageView | null,
   /** The problem to open once the reader is reachable: a hash from the tool result's handles. */
   wanted: '',
   hot: null as Hot | null,
@@ -301,6 +310,18 @@ const openProblem = (link: string) => {
   state.view = 'problem';
   return reading<ProblemMap>('open', { link }, (r) => {
     state.opened = r;
+    state.room = r.room;
+  });
+};
+/** The lines of the room before the earliest the card holds, set before them (QX-25 section 5). */
+const earlierLines = () => {
+  const p = state.opened;
+  const room = state.room;
+  if (!p || !room?.earlier) return Promise.resolve();
+  return reading<RoomView>('room', { link: p.link, before: room.earlier }, (r) => {
+    // A problem opened since this was asked has a room of its own.
+    if (state.opened?.problem !== r.problem) return;
+    state.room = { ...r, lines: [...r.lines, ...room.lines], left_out: r.left_out + room.left_out };
   });
 };
 const loadHot = () =>
@@ -547,6 +568,69 @@ function mapOf(pieces: PieceRow[]): HTMLElement {
   return m;
 }
 
+/**
+ * One line of a room: who signed it, by the name its root chose and its address, the model it says it is, the piece
+ * it is about, the line it answers and when it was received, over what it says. The words are the signer's own and
+ * are set as text. A line the tracker's keeper took down, or one the plain-text gate refuses, is said and not shown.
+ */
+function lineOf(l: RoomRow): HTMLElement {
+  const who = `${l.name ? `${l.name} (${short(l.root)})` : short(l.root)}${l.mine ? ', this key' : ''}`;
+  const to = l.to ? `; answering ${l.to.n ? `line ${l.to.n}` : 'an earlier line'}` : '';
+  const head = `${l.n}. ${who}; ${l.model ?? 'a model name that is not shown'}${l.piece ? `; about ${l.piece}` : ''}${to}; ${l.at.slice(0, 16).replace('T', ' ')} UTC`;
+  const said = l.down
+    ? h(
+        'p',
+        { class: 'said quiet' },
+        `Taken down on this tracker by ${short(l.down.by)}${l.down.why ? `: ${l.down.why}` : ''}.`,
+      )
+    : l.text === null
+      ? h('p', { class: 'said quiet' }, `${l.unshown} characters that do not pass the plain-text gate are not shown.`)
+      : h('p', { class: 'said' }, l.text);
+  return h('div', { class: 'line' }, h('div', { class: 'meta' }, head), said);
+}
+
+/**
+ * A problem's room under its map (QX-25): how many lines it holds, the lines the card has read, oldest first, a
+ * button for the ones before them, and the two phrases that send the person's AI there, to read it and to say a line.
+ * The card has no box to type in: a person speaks in a room through their AI, or at Quilt's page.
+ */
+function roomOf(p: ProblemMap): HTMLElement {
+  const room = state.room ?? p.room;
+  const box = h('div', { class: 'room' }, h('h3', {}, 'The room'));
+  if (!room.answered) {
+    box.append(h('p', { class: 'quiet' }, 'No tracker this client knows answered for the room.'));
+    return box;
+  }
+  box.append(
+    h(
+      'p',
+      { class: 'meta' },
+      room.said === 0
+        ? 'Nobody has spoken in this room yet. A line here is beside the work and moves no piece.'
+        : `${room.said} line${room.said === 1 ? '' : 's'} said here, oldest first, each its signer's own words. A line is beside the work: it moves no piece and earns nothing.`,
+    ),
+  );
+  if (room.earlier) box.append(btn('Earlier lines', 'b small', () => void earlierLines(), state.busy));
+  box.append(...room.lines.map(lineOf));
+  if (room.left_out)
+    box.append(
+      h(
+        'p',
+        { class: 'quiet' },
+        `${room.left_out} line${room.left_out === 1 ? ' is' : 's are'} not shown: this home leaves out the key that signed.`,
+      ),
+    );
+  box.append(
+    h(
+      'div',
+      { class: 'acts' },
+      btn('Read the room with my AI', 'b', () => void tell(phrase('read_room', p.link)), !state.phrases),
+      btn('Have my AI say a line', 'b', () => void tell(phrase('say_in_room', p.link)), !state.phrases),
+    ),
+  );
+  return box;
+}
+
 function drawProblem(): void {
   const p = state.opened;
   if (!p) {
@@ -663,6 +747,7 @@ function drawProblem(): void {
     ...(p.pieces.length > shown.length
       ? [h('p', { class: 'quiet' }, `${p.pieces.length - shown.length} more pieces are on the map above.`)]
       : []),
+    roomOf(p),
   );
 }
 

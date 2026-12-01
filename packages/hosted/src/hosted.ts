@@ -836,7 +836,7 @@ export function createHosted(options: HostedOptions): Hosted {
         return true;
       }
       const s = (k: string, max: number): string => (url.searchParams.get(k) ?? '').slice(0, max);
-      const input = { query: s('query', 200), link: s('link', 400) };
+      const input = { query: s('query', 200), link: s('link', 400), before: s('before', 12) };
       try {
         if (member) {
           const q = quiltFor(member.hash, member.witness.client ?? 'site', member.witness);

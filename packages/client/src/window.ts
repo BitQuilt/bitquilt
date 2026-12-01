@@ -31,6 +31,7 @@ export const WINDOW_URI_NOW = `ui://quilt/window.${WINDOW_HASH}.html`;
 export const WINDOW_OPS = [
   'search',
   'open',
+  'room',
   'library',
   'hot',
   'follow',
@@ -45,15 +46,19 @@ export type WindowOp = (typeof WINDOW_OPS)[number];
  * What a reader with no person behind it answers, the on-ramp's `/window/io` for a site: nothing of a home, and nothing
  * written.
  */
-export const WINDOW_READ_OPS: readonly WindowOp[] = ['search', 'open', 'totals', 'phrases'];
+export const WINDOW_READ_OPS: readonly WindowOp[] = ['search', 'open', 'room', 'totals', 'phrases'];
 /** The phrases the card's buttons hand the person's AI, each with `{link}` where a problem's link goes (phrases.ts). */
 export const WINDOW_PHRASES = [
   'open_problem',
   'take_piece',
   'keep_problem',
+  'read_room',
+  'say_in_room',
   'find_something_to_do',
   'who_am_i',
 ] as const;
+/** QX-25 section 5: how many lines of a room one page of a screen shows, the tracker's own page where none is asked. */
+export const ROOM_SHOWN = 30;
 
 /** The keys this person follows, as the card lists them: the hot list is a choice at the edge that no rule reads. */
 async function hot(quilt: Quilt, library: Library): Promise<Hot> {
@@ -129,7 +134,10 @@ async function asked(quilt: Quilt): Promise<Asked> {
  * The reader: one op, one JSON answer, small enough for a card (a result over about 150,000 characters never reaches
  * one). `search` is `Quilt.search` with a quilt: link on each row, so the card fills a phrase with it; `open` is a
  * problem's map as the tracker's layer holds it, with each piece's kind, grade and how many have read it, and no
- * briefs; `library` is what the home keeps and serves, names and counts, with no gold answer in it; `hot` is the keys
+ * briefs, and the latest lines of its room; `room` is one page of that room (QX-25 section 5), the latest, or the
+ * lines before the number `before` names, told without the keys this home leaves out, each line's words its signer's
+ * own, which the card sets as text and hands to no AI;
+ * `library` is what the home keeps and serves, names and counts, with no gold answer in it; `hot` is the keys
  * this person follows and `follow` adds or drops one; `me` is who this client is, with its standing and coin and the
  * phrase templates; `totals` is the swarm counted once per problem, by hash, over every tracker's index, with what each
  * tracker lists; `phrases` is the phrase templates alone, for the card on a site, where there is no person to be;
@@ -154,6 +162,9 @@ export async function windowAnswer(quilt: Quilt, input: Record<string, unknown>)
     }
     case 'open': {
       const { hash, state, tracker, layer, hidden, gold, scrape, superseded } = await quilt.open(str('link'));
+      // The room is asked of the trackers only where one answered for the problem: a problem read from what this home
+      // keeps, with no tracker reached, has no room to show, and is not made to wait on one.
+      const room = quilt.roomShown(tracker ? await quilt.room(hash, tracker, { limit: ROOM_SHOWN }) : null, state);
       const over = layerByHash(layer);
       const p = state.envelope.problem;
       const roots = new Set<string>();
@@ -206,7 +217,17 @@ export async function windowAnswer(quilt: Quilt, input: Record<string, unknown>)
         readers: roots.size,
         vendors: [...vendors].sort(),
         pieces,
+        room,
       };
+    }
+    case 'room': {
+      // A page of a room: the latest, or the lines before a number. A number is the one a page's `earlier` gave.
+      const asked = input.before === undefined || input.before === '' ? null : Number(input.before);
+      if (asked !== null && (!Number.isInteger(asked) || asked < 1))
+        throw new Error('before: the number of a line, a whole number from 1');
+      const { hash, state, tracker } = await quilt.open(str('link'));
+      const page = asked === null ? { limit: ROOM_SHOWN } : { before: asked, limit: ROOM_SHOWN };
+      return { op, problem: hash, ...quilt.roomShown(tracker ? await quilt.room(hash, tracker, page) : null, state) };
     }
     case 'library': {
       const lib = publicLibrary(quilt.library, quilt.resolver.serving());

@@ -326,6 +326,7 @@ describe('the directory window', () => {
     expect(WINDOW_OPS).toEqual([
       'search',
       'open',
+      'room',
       'library',
       'hot',
       'follow',
@@ -335,7 +336,7 @@ describe('the directory window', () => {
       'asked',
       'handed',
     ]);
-    expect(WINDOW_READ_OPS).toEqual(['search', 'open', 'totals', 'phrases']);
+    expect(WINDOW_READ_OPS).toEqual(['search', 'open', 'room', 'totals', 'phrases']);
     await close();
   });
 

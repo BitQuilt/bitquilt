@@ -46,6 +46,7 @@ import {
   type Witness,
 } from './listings.js';
 import type { Posted } from './resolver.js';
+import type { RoomPageView } from './window-answers.js';
 
 /**
  * Each state in the words the legend uses, in the legend's order: the core's nine, then the five a tracker's layer
@@ -883,6 +884,50 @@ export function roomText(
       : []),
     'The lines stand in the order they were received and none is ranked. A line moves no piece and earns nothing (QX-25): an answer is a return on a piece, and a piece the pattern lacks is proposed beside the problem (QX-22).',
   ].join('\n');
+}
+
+/**
+ * QX-25: a page of a problem's room as the page and the card show it to a person (window-answers.ts, `RoomPageView`),
+ * told by the rules `roomText` tells a model by. The lines of the keys this home leaves out are not shown and are
+ * counted (QX-24 section 2). A text or a model that does not pass the plain-text gate is counted and not shown, and a
+ * line the tracker's keeper took down (QX-6) is shown with no text and the keeper's reason. A line's words are its
+ * signer's own: a screen sets them as text, and nothing here is handed to an AI. `earlier` is the number before which
+ * the lines earlier than this page stand, so a screen asks for them by it. Where no tracker answered for the room,
+ * the page is empty and says so.
+ */
+export function roomShown(
+  listing: RoomListing | null,
+  state: State,
+  out: Record<string, { since: string; why: string | null }> = {},
+  me: string | null = null,
+): RoomPageView {
+  if (!listing) return { answered: false, said: 0, lines: [], left_out: 0, earlier: null };
+  const mine = (a: string) => me !== null && a.toLowerCase() === me.toLowerCase();
+  const shown = (text: string): string | null => (textIssues(text).length ? null : text);
+  const told = roomTold(listing.lines, leftOut(Object.keys(out)));
+  const first = listing.lines[0]?.n ?? 0;
+  return {
+    answered: true,
+    said: listing.head?.seq ?? 0,
+    lines: told.lines.map((l) => {
+      const text = l.hidden ? null : shown(l.text ?? '');
+      return {
+        n: l.n,
+        at: l.at,
+        root: l.root,
+        name: state.names.get(l.root as Address)?.name ?? null,
+        mine: mine(l.root) || mine(l.key),
+        model: shown(l.model),
+        piece: l.piece ? ((state.byHash.get(l.piece) ?? state.ancestral.get(l.piece))?.piece.name ?? l.piece) : null,
+        to: l.to ? { n: Number.isInteger(l.to.n) ? l.to.n : null } : null,
+        text,
+        unshown: l.hidden || text !== null ? 0 : (l.text ?? '').length,
+        down: l.hidden ? { by: l.hidden.by, why: shown(l.hidden.why) } : null,
+      };
+    }),
+    left_out: told.left_out,
+    earlier: first > 1 ? first : null,
+  };
 }
 
 /**
