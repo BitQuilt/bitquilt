@@ -50,6 +50,8 @@ The identity is the Developer ID Application certificate in the keychain (`secur
 
 The release job (`.github/workflows/release.yml`, `mac-app`) does the same on a tag when the repository's variable `APPLE_SIGNING` is `on` and the secrets are set: `APPLE_CERTIFICATE_P12` (the certificate exported from Keychain Access with its private key, base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGN_IDENTITY`, `APPLE_API_KEY` (the `.p8`, base64), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. It attaches `Quilt.dmg` to the release beside the executables and the bundle.
 
+`notarytool` sets no limit to its wait on Apple's notary service, so `scripts/notarize.sh` gives each submission ten minutes, where one that goes through takes about one, and makes a submission stopped there again, three times in all. The release is made only where this job succeeded, or was skipped because signing is off: where the job failed or was stopped, no release stands without the disk image, and `gh run rerun <run> --failed` runs the job again and the release after it.
+
 ## Layout
 
 ```

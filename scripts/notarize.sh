@@ -22,6 +22,27 @@ staple() {
   return 1
 }
 
+# A submission waits on Apple's notary service, and notarytool itself sets no limit to the wait: the release of
+# 1 December 2026 stood two and a half hours at the image's submission, at the connection made before the upload,
+# until the job was stopped by hand. So a submission is given ten minutes, where one that goes through takes about
+# one, and a submission stopped there is made again, three times in all, before the build is given up. The alarm is
+# set on notarytool's own process, which ends by it with status 142. A submission that failed in any other way has
+# notarytool's own answer and is not made again, and where the service did not accept one the build fails, there or
+# at the staple after it.
+notarytool="$(xcrun --find notarytool)"
+submit() {
+  local status try
+  for try in 1 2 3; do
+    status=0
+    perl -e 'alarm shift; exec @ARGV' 600 "$notarytool" submit "$1" "${creds[@]}" --wait || status=$?
+    if [ "$status" -eq 0 ]; then return 0; fi
+    if [ "$status" -ne 142 ]; then return "$status"; fi
+    echo "the submission of $1 had no answer in ten minutes on try $try of 3, and was stopped" >&2
+    if [ "$try" -lt 3 ]; then sleep 30; fi
+  done
+  return 1
+}
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app="$root/dist/Quilt.app"
 zip="$root/dist/Quilt.app.zip"
@@ -55,7 +76,7 @@ else
   rm -f "$zip"
   ditto -c -k --keepParent "$app" "$zip"
   echo "Submitting $zip under $with"
-  xcrun notarytool submit "$zip" "${creds[@]}" --wait
+  submit "$zip"
   staple "$app"
   rm -f "$zip"
 fi
@@ -74,7 +95,7 @@ hdiutil create -volname Quilt -srcfolder "$stage" -ov -format UDZO -quiet "$dmg"
 rm -rf "$stage"
 codesign --force --timestamp --sign "$identity" "$dmg"
 echo "Submitting $dmg under $with"
-xcrun notarytool submit "$dmg" "${creds[@]}" --wait
+submit "$dmg"
 staple "$dmg"
 spctl --assess --type open --context context:primary-signature -vv "$dmg"
 echo "Notarized and stapled: $app and $dmg; the image is the file to attach to the release"
