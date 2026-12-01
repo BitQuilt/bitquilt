@@ -33,6 +33,8 @@ struct Ask: Codable, Identifiable, Hashable {
         "rank_panel": "Rank the answers",
         "reveal_my_gold": "Reveal my answer key",
         "propose_piece": "Propose a piece",
+        "read_room": "Read a room",
+        "say_in_room": "Say a line in a room",
     ]
 
     var title: String { Ask.titles[phrase] ?? phrase.replacingOccurrences(of: "_", with: " ") }
