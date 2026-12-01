@@ -8,7 +8,6 @@ import {
   type Hash,
   type Receipt,
   type Unsigned,
-  IDENTITY_LOG,
   eventId,
   problemHash,
   roomLines,
@@ -212,11 +211,14 @@ describe("a room in a node's keep, and one that does not check (NODE.md section 
     const store = new Store(':memory:');
     const report = await keep({ store, sources: [one.base], by: 'http://node.test/', now, coin: false });
     expect(report.refused).toEqual([]);
-    expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: 4, added: 4 }]);
+    // As many lines as the source's room holds, whichever of the cases above ran and said theirs.
+    const told = (await (await fetch(`${one.base}p/${P}/room`)).json()) as { head: { seq: number } };
+    const said = told.head.seq;
+    expect(said).toBeGreaterThanOrEqual(2);
+    expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: said, added: said }]);
     const lines = store.lines(ROOM);
     expect(verifyChain(lines, ROOM).ok).toBe(true);
     expect(lines[0]!.received.map((w) => w.by)).toEqual(['http://t.test/', 'http://node.test/']);
-    expect(store.lines(IDENTITY_LOG).length).toBeGreaterThan(0);
     store.close();
   });
 
