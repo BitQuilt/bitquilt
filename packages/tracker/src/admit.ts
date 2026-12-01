@@ -1,13 +1,13 @@
 /**
  * The tracker's door as it takes a post (PROTOCOL.md, The tracker; CORE.md sections 4 and 11): a problem published
- * with its blobs, a read kept under its hash (QX-19 section 2), and an event for one of the three logs. An event is
+ * with its blobs, a read kept under its hash (QX-19 section 2), and an event for one of the four logs. An event is
  * parsed, shaped, checked against its signature and held to its key's hourly limit, then asked what its log asks: the
- * coin log one rule, the coin layer's (QX-17 section 2), and the identity log and a problem's log a map from each event
- * type to the one check that admits it, with where its rule is written. What is admitted is appended once, and what
- * the append changes beside the chain is kept. A peer's lines (QX-21) are admitted through the same checks, and every
- * admission runs inside `exactly`, so each layer a check reads is built afresh at now. A function here takes the
- * door's part of the tracker's context, `Reads`, or the store alone, and says in its signature or its first line what
- * it reads of it.
+ * coin log one rule, the coin layer's (QX-17 section 2), and the identity log, a problem's log and its room's log
+ * (QX-25) a map from each event type to the one check that admits it, with where its rule is written. What is
+ * admitted is appended once, and what the append changes beside the chain is kept. A peer's lines (QX-21) are
+ * admitted through the same checks, and every admission runs inside `exactly`, so each layer a check reads is built
+ * afresh at now. A function here takes the door's part of the tracker's context, `Reads`, or the store alone, and says
+ * in its signature or its first line what it reads of it.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
@@ -46,6 +46,7 @@ import {
   type reduce,
   returnProblems,
   returnStrings,
+  sayBodyProblems,
   signedBy,
   stakeRuleBodyProblems,
   stampOk,
@@ -58,6 +59,7 @@ import { type CoinLockView, type CoinWord, COIN_LOG, coinEventRefusal } from './
 import { hideBodyProblems } from './hide.js';
 import { Refusal, json } from './http.js';
 import type { PullDoor } from './peers.js';
+import { SAY_PER_HOUR, roomHeld } from './room.js';
 import { seedBodyProblems } from './seeding.js';
 import { PRODUCTION_EVENTS } from './stake.js';
 import type { Store } from './store.js';
@@ -67,8 +69,15 @@ import { hostedPost, witnessOf } from './witness.js';
 /** The most a post may carry, 4 MB: room for an envelope with its blobs. */
 const MAX_BODY = 4 * 1024 * 1024;
 
-/** Which log a post goes to: a problem's, the identity log, or the coin log (QX-17). */
-export type Log = { kind: 'problem'; hash: Hash } | { kind: 'identity' } | { kind: 'coin' };
+/**
+ * Which log a post goes to: a problem's, the identity log, the coin log (QX-17), or the log of a problem's room
+ * (QX-25), named by the problem the post is under.
+ */
+export type Log =
+  | { kind: 'problem'; hash: Hash }
+  | { kind: 'identity' }
+  | { kind: 'coin' }
+  | { kind: 'room'; hash: Hash };
 /**
  * What the door read of an event it admits: the chain it is appended to, and the word it vouches for in the receipt's
  * wrapper (QX-17).
@@ -512,7 +521,9 @@ export async function postEvent(cx: Reads, req: IncomingMessage, res: ServerResp
       ? admitCoinEvent(cx, event)
       : log.kind === 'identity'
         ? admitIdentityEvent(cx, event)
-        : admitProblemEvent(cx, event, log.hash, personSeatIn([wrapper])),
+        : log.kind === 'room'
+          ? admitRoomEvent(cx, event, log.hash)
+          : admitProblemEvent(cx, event, log.hash, personSeatIn([wrapper])),
   );
   if (store.hasEvent(chain, id)) throw new Refusal(409, 'already here');
   const extra = hosted ? { ...witnessOf(req), ...word } : word;
@@ -656,6 +667,7 @@ async function admitProblemEvent(cx: Reads, event: Event, under: Hash, personSea
   const { hidden, reduceProblem } = cx;
   const type = event.type;
   if (Object.hasOwn(identityDoor, type)) throw new Refusal(400, 'identity events go to the identity log');
+  if (Object.hasOwn(roomDoor, type)) throw new Refusal(400, `a ${type} goes to the problem's room`);
   if (!Object.hasOwn(problemDoor, type)) throw new Refusal(400, `this tracker does not carry ${type} events`);
   if (event.problem !== under) throw new Refusal(400, 'post an event under the problem it names');
   if (hidden().has(under)) throw new Refusal(410, 'this problem is taken down here');
@@ -663,6 +675,55 @@ async function admitProblemEvent(cx: Reads, event: Event, under: Hash, personSea
   if (!state) throw new Refusal(404, 'no such problem here');
   const word = await problemDoor[type]?.(cx, event, under, state, personSeat);
   return word ? { chain: under, word } : { chain: under };
+}
+
+/**
+ * What the door asks of one type of event on a room's log, as a row of `roomDoor` names it: given the door's part of
+ * the context, the event, the fold of the problem it is under and the log of that problem's room, it refuses by
+ * throwing a Refusal.
+ */
+type RoomCheck = (cx: Reads, event: Event, state: ReturnType<typeof reduce>, room: Hash) => void;
+
+/**
+ * The room's log's door by event type (QX-25): the one check each type is admitted through once it is under the
+ * problem it names, held here and not taken down, with where its rule is written. The keys are what a room's log
+ * takes, so a new type is one row, and each is a row of the table in PROTOCOL.md, Events (events-table.test.ts).
+ */
+export const roomDoor: Readonly<Record<string, RoomCheck | null>> = {
+  say: checkSayEvent, // QX-25 section 1
+};
+
+/**
+ * A room's log (QX-25 section 2): a type its door takes, under the problem it names, held here and not taken down,
+ * then that type's own check. The line is appended to the log of the room the problem's line has, "so every version
+ * of a problem has the one room", and to no problem's log, so no fold reads it.
+ */
+function admitRoomEvent(cx: Reads, event: Event, under: Hash): Admitted {
+  const { hidden, reduceProblem } = cx;
+  if (!Object.hasOwn(roomDoor, event.type))
+    throw new Refusal(400, `a room's log takes ${Object.keys(roomDoor).join(', ')}`);
+  if (event.problem !== under) throw new Refusal(400, 'post an event under the problem it names');
+  if (hidden().has(under)) throw new Refusal(410, 'this problem is taken down here');
+  const state = reduceProblem(under);
+  if (!state) throw new Refusal(404, 'no such problem here');
+  const { log } = roomHeld(under, state.chain);
+  roomDoor[event.type]?.(cx, event, state, log);
+  return { chain: log };
+}
+
+/**
+ * The door for a say (QX-25 section 1): a well-formed body, then the two things the door asks beyond the table, "A
+ * `to` names a line the room already holds, and a `piece` is a piece of the version named", then the room's own
+ * limit, "A key is also held to thirty lines an hour, over every room together."
+ */
+function checkSayEvent(cx: Reads, event: Event, state: ReturnType<typeof reduce>, room: Hash): void {
+  const sp = sayBodyProblems(event.body);
+  if (sp.length) throw new Refusal(400, sp[0]!);
+  if (event.piece !== undefined && !state.byHash.has(event.piece))
+    throw new Refusal(400, 'names a piece this problem does not have');
+  const to = event.body.to as Hash | undefined;
+  if (to !== undefined && !cx.store.hasEvent(room, to)) throw new Refusal(400, 'body.to: a line this room holds');
+  limit(cx, `say:${event.key}`, SAY_PER_HOUR);
 }
 
 /**

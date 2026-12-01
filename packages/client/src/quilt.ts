@@ -29,7 +29,9 @@ import {
   plainTextProblems,
   problemHash,
   renderInputs,
+  sayBodyProblems,
   signEvent,
+  vendorOf,
 } from '@bitquilt/core';
 import * as coin from './coin.js';
 import type { CoinBalance } from './coin.js';
@@ -49,6 +51,7 @@ import {
   type AnswerListing,
   type PanelListing,
   type ProposalListing,
+  type RoomListing,
   type Scrape,
   SIDES,
   type Seam,
@@ -60,7 +63,7 @@ import {
 import { type AnnouncedWork, NO_WORK, announcementEvent, postToRelays, searchRelays } from './relay.js';
 import type { Library } from './library.js';
 import { readAlone } from './offline.js';
-import { type Posted, type Resolver, askJson } from './resolver.js';
+import { type PostLog, type Posted, type Resolver, askJson } from './resolver.js';
 import { inParallel } from './pool.js';
 import * as proposing from './propose.js';
 import type { Forked, Proposed, Taken } from './propose.js';
@@ -81,6 +84,7 @@ import {
   panelsText,
   pieceText,
   proposedText,
+  roomText,
   summary,
   waitsText,
   witnessesOf,
@@ -272,6 +276,23 @@ export interface Handed {
 }
 
 /** Whether a string is one of the core's fixed decline reasons. */
+/** A line said in a problem's room (QX-25): where it went, its event's id, and its number once a tracker took it. */
+export interface Said extends Posted {
+  id: Hash;
+  problem: Hash;
+  /** The line's number in the room, or null where it waits in the queue or the room did not answer. */
+  n: number | null;
+  piece: Hash | null;
+  to: number | null;
+}
+
+/** Where a page of a room begins and how long it is (QX-25 section 5): after a line, before one, or the latest. */
+export interface RoomPage {
+  since?: number | undefined;
+  before?: number | undefined;
+  limit?: number | undefined;
+}
+
 function isDeclineReason(s: string): s is DeclineReason {
   return (DECLINE_REASONS as readonly string[]).includes(s);
 }
@@ -413,7 +434,7 @@ export class Quilt {
    */
   private async postSigned(
     unsigned: Unsigned,
-    log: Hash | null | 'coin',
+    log: PostLog,
     trackers: string[],
     what: string,
   ): Promise<{ event: Event; posted: Posted }> {
@@ -1430,6 +1451,73 @@ export class Quilt {
   }
 
   /**
+   * A problem's room (QX-25 section 5) as the first tracker that answers lists it: the one that answered for the
+   * problem, then the known ones. The latest lines where `page` names no place, the lines after `since` or before
+   * `before` where it names one. Null where no tracker here carries the extension. No key is left out in what a
+   * tracker lists; `roomText` tells the room without the keys this home leaves out.
+   */
+  async room(problem: Hash, tracker: string | null = null, page: RoomPage = {}): Promise<RoomListing | null> {
+    const asked = Object.entries(page)
+      .filter(([, n]) => n !== undefined)
+      .map(([k, n]) => `${k}=${n}`);
+    const query = asked.length ? `?${asked.join('&')}` : '';
+    return this.firstAnswer(this.trackersFor(problem, tracker ? [tracker] : []), async (t) => {
+      const j = await this.ask<RoomListing>(`${t}p/${problem}/room${query}`);
+      return j && Array.isArray(j.lines) ? j : null;
+    });
+  }
+
+  /**
+   * The model a line of a room declares (QX-25 section 1): this client's, where it passes the rule a line's model is
+   * held to; else its vendor alone, since a host may name itself in words the plain-text gate refuses; else unknown.
+   */
+  private saidBy(): string {
+    const model = this.model();
+    const passes = (m: string) => sayBodyProblems({ text: 'a line', model: m }).length === 0;
+    return [model, `${vendorOf(model)}/unknown`].find(passes) ?? 'unknown/unknown';
+  }
+
+  /**
+   * One line said in a problem's room (QX-25 section 1): a signed `say` posted to the room's own log, under the
+   * version opened, about a piece where `about.piece` names one by its name or its hash, and answering the line
+   * `about.to` numbers. The body is held to the table before it is signed, every fault said at once. Nothing is earned
+   * and no piece moves: the line stands in the room in the order it was received.
+   */
+  async say(input: string, text: string, about: { piece?: string; to?: number } = {}): Promise<Said> {
+    const id = this.needKey();
+    const { hash, state, tracker } = await this.open(input);
+    const body: Record<string, unknown> = { text: typeof text === 'string' ? text.trim() : text, model: this.saidBy() };
+    let piece: Hash | null = null;
+    if (about.piece) {
+      const named = state.pieces.find((v) => v.piece.name === about.piece || v.piece.hash === about.piece);
+      if (!named) throw new Error(`piece: this problem has no piece named ${about.piece}`);
+      piece = named.piece.hash;
+    }
+    if (about.to !== undefined) {
+      if (!Number.isInteger(about.to) || about.to < 1)
+        throw new Error('to: the number of the line this one answers, a whole number from 1');
+      const listed = await this.room(hash, tracker, { since: about.to - 1, limit: 1 });
+      const line = listed?.lines.find((l) => l.n === about.to);
+      if (!line) throw new Error(`to: the room holds no line ${about.to}`);
+      body.to = line.id;
+    }
+    const faults = sayBodyProblems(body);
+    if (faults.length) throw new Error(faults.join('; '));
+    const log: PostLog = { room: hash };
+    const { event, posted } = await this.postSigned(
+      { quilt: 1, type: 'say', problem: hash, ...(piece ? { piece } : {}), key: id.address, ts: this.stamp(), body },
+      log,
+      this.trackersFor(hash, tracker ? [tracker] : []),
+      'line',
+    );
+    const said = eventId(event);
+    // The line's number is the room's to give: it is read back from the tracker that took the line.
+    const latest = posted.at ? await this.room(hash, posted.at, { limit: 10 }) : null;
+    const n = latest?.lines.find((l) => l.id === said)?.n ?? null;
+    return { ...posted, id: said, problem: hash, n, piece, to: about.to ?? null };
+  }
+
+  /**
    * A challenge of a piece's provisional acceptance (QX-1), or of a gold miss by a root it struck (QX-16): a stake of
    * this key's standing, 0 allowed against a miss, and one sentence of ground, signed and posted.
    */
@@ -1743,6 +1831,14 @@ export class Quilt {
   /** The pieces proposed said as text, empty where there are none (render.ts, `proposedText`). */
   proposedText(list: ProposalListing[], state: State): string {
     return proposedText(list, state);
+  }
+
+  /**
+   * A problem's room said as text, beside the map, without the keys this home leaves out and with this key's lines
+   * marked (render.ts, `roomText`).
+   */
+  roomText(listing: RoomListing | null, state: State, layer: LayerPiece[] | null = null): string {
+    return roomText(listing, state, layer, this.leftOut(), this.identity?.address ?? null);
   }
 
   // The stake (QX-15): the rule a problem's owner sets. The work is in stake.ts, through the door, with the lock

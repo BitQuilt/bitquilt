@@ -49,6 +49,8 @@ export const TOOL_NAMES = [
   'quilt_seed',
   'quilt_publish',
   'quilt_propose',
+  'quilt_room',
+  'quilt_say',
   'quilt_pay',
   'quilt_transfer',
   'quilt_redeem',
@@ -482,6 +484,41 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
       return {
         text: `Proposed a piece under the name "${r.name}" beside ${r.problem}: ${went}. Its hash is ${r.piece}. It stands on the problem's record beside every other proposed piece, and it joins the map where the owner takes it into a version; quilt_read lists the proposed pieces and what became of each.`,
         handles: { problem: r.problem, name: r.name, piece: r.piece, propose: r.id },
+      };
+    }
+    case 'quilt_room': {
+      // QX-25: the room beside the map. The lines are other people's words, quoted with each signer named; the
+      // handles name each line by its number and its event's id, with none of the words.
+      const { hash: h, state, tracker, layer } = await quilt.open(str('problem'));
+      const whole = (k: string): number | undefined =>
+        typeof input[k] === 'number' ? (input[k] as number) : undefined;
+      const listed = await quilt.room(h, tracker, {
+        since: whole('since'),
+        before: whole('before'),
+        limit: whole('limit'),
+      });
+      return {
+        text: quilt.roomText(listed, state, layer),
+        handles: {
+          problem: h,
+          line: listed?.line ?? null,
+          said: listed?.head?.seq ?? 0,
+          lines: (listed?.lines ?? []).map((l) => ({ n: l.n, id: l.id, key: l.key, piece: l.piece })),
+        },
+      };
+    }
+    case 'quilt_say': {
+      // QX-25: one line in the problem's room, under this key. The words are this caller's own.
+      const r = await quilt.say(str('problem'), str('text'), {
+        ...(str('piece') ? { piece: str('piece') } : {}),
+        ...(typeof input.to === 'number' ? { to: input.to } : {}),
+      });
+      const went = r.queued
+        ? 'the line waits in the queue'
+        : `posted to ${r.at}${r.n === null ? '' : `, where it is line ${r.n}`}`;
+      return {
+        text: `Said in the room of ${r.problem}: ${went}. The line stands there under this key, in the order it was received, beside every other; it moves no piece and earns nothing, and quilt_room reads the room.`,
+        handles: { problem: r.problem, say: r.id, n: r.n, piece: r.piece, to: r.to },
       };
     }
     case 'quilt_pay': {

@@ -33,6 +33,7 @@ import { assisted, offer } from './hand.js';
 import { type Hidden, hiddenNow } from './hide.js';
 import { Refusal, json } from './http.js';
 import { type PeerPull, pullPeers } from './peers.js';
+import { roomHeld, roomOf } from './room.js';
 import { type Handler, type Route, handlerOf, routeOf } from './routes.js';
 import { foldsOf } from './folds.js';
 import type { Store } from './store.js';
@@ -464,6 +465,21 @@ export function createTracker(options: TrackerOptions): Tracker {
       path: '/p/<hash>/proposals',
       guard: 'problem',
       GET: ({ res, hash }) => json(res, 200, proposalsOf(cx, hash!)),
+      otherwise: 405,
+    },
+    // A problem's room (QX-25): the lines said beside it, and the room's own log, which a post of a say is added to.
+    {
+      path: '/p/<hash>/room',
+      guard: 'problem',
+      GET: ({ res, query, hash }) => json(res, 200, roomOf(cx, hash!, query)),
+      otherwise: 405,
+    },
+    {
+      path: '/p/<hash>/room/events',
+      guard: 'problem',
+      GET: ({ res, query, hash }) =>
+        events(store, res, roomHeld(hash!, store.chain(hash!)).log, Number(query.get('since') ?? 0)),
+      POST: limited(({ req, res, hash }) => postEvent(cx, req, res, { kind: 'room', hash: hash! })),
       otherwise: 405,
     },
     // The identity log, which any method but POST lists, and a key's standing and work.

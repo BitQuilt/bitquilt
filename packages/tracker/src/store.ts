@@ -270,6 +270,14 @@ export class Store {
     return this.db.prepare('select 1 from receipts where problem = ? and id = ?').get(problem, id) !== undefined;
   }
 
+  /** The number of the line an event is on a log, its `seq`, or null where the log does not hold the event. */
+  seqOf(log: Hash, id: Hash): number | null {
+    const row = this.db.prepare('select seq from receipts where problem = ? and id = ?').get(log, id) as
+      | { seq: number }
+      | undefined;
+    return row ? row.seq : null;
+  }
+
   private last(problem: Hash): { seq: number; at: string; hash: string } | null {
     const row = this.db
       .prepare('select seq, at, hash from receipts where problem = ? order by seq desc limit 1')

@@ -58,6 +58,13 @@
  *   quilt fork <problem> [<name> ...]                     a fork of a problem under this home's key (QX-23): every
  *                                                         piece kept under the hash it had, and each proposed piece
  *                                                         named, by its name, its hash or its event's id, added
+ *   quilt room <problem> [--since <n>] [--before <n>] [--limit <n>] [--json]
+ *                                                         a problem's room (QX-25): the lines said beside it, as
+ *                                                         quilt_room says them, the latest or those after or before a
+ *                                                         line; --json: the listing as the tracker gives it
+ *   quilt say <problem> <text> [--piece <name>] [--to <n>]
+ *                                                         one line said in a problem's room (QX-25), about a piece
+ *                                                         where one is named and answering the line numbered
  *   quilt pay <problem> <amount> <per_square>             coin escrowed to a problem on the coin's home (QX-17), paid
  *                                                         per accepted square
  *   quilt balance                                         this key's coin at the first tracker that carries one
@@ -109,6 +116,10 @@ const command =
 const home = ensureHome(quiltHome());
 const config: Config = loadConfig(home);
 const log = (s: string) => process.stderr.write(s + '\n');
+
+/** The arguments that are neither a flag nor the value one of the flags in `valued` takes. */
+const wordsOf = (list: string[], valued: string[]): string[] =>
+  list.filter((a, i) => !a.startsWith('--') && !valued.includes(list[i - 1] ?? ''));
 
 /** A Quilt over this home for one command, declaring the host named. */
 function make(hostName?: string): Quilt {
@@ -313,6 +324,33 @@ async function main(): Promise<void> {
       const list = await quilt.proposals(hash, tracker);
       if (args.includes('--json')) console.log(JSON.stringify(list, null, 2));
       else console.log(quilt.proposedText(list, state) || 'No piece is proposed beside that problem.');
+      return;
+    }
+    case 'room': {
+      // QX-25 section 5: a problem's room, in the words quilt_room gives it; --json: the listing as the tracker gives
+      // it. The page is the latest lines, or those after --since or before --before.
+      const quilt = make();
+      const whole = (name: string): number | undefined => (flag(name) === undefined ? undefined : Number(flag(name)));
+      const page = { since: whole('--since'), before: whole('--before'), limit: whole('--limit') };
+      const problem = wordsOf(args.slice(1), ['--since', '--before', '--limit'])[0] ?? '';
+      if (args.includes('--json')) {
+        const { hash, tracker } = await quilt.open(problem);
+        console.log(JSON.stringify(await quilt.room(hash, tracker, page), null, 2));
+      } else console.log((await runTool(quilt, 'quilt_room', { problem, ...page })).text);
+      return;
+    }
+    case 'say': {
+      // QX-25 section 1: one line said in a problem's room, about the piece --piece names and answering the line --to
+      // numbers; the words after the problem are the line.
+      const [problem, ...words] = wordsOf(args.slice(1), ['--piece', '--to']);
+      const to = flag('--to');
+      const said = await runTool(make(), 'quilt_say', {
+        problem: problem ?? '',
+        text: words.join(' '),
+        ...(flag('--piece') ? { piece: flag('--piece') } : {}),
+        ...(to === undefined ? {} : { to: Number(to) }),
+      });
+      console.log(said.text);
       return;
     }
     case 'take': {

@@ -182,6 +182,21 @@ export const PHRASES: readonly PhraseSpec[] = [
     say: (a) => `Open ${a.link} on Quilt and propose a piece its pattern is missing.`,
   },
   {
+    name: 'read_room',
+    title: "Read a problem's room",
+    about:
+      "The AI reads what was said in the problem's room, each line quoted with its signer named, beside the problem's map.",
+    args: ['link'],
+    say: (a) => `Open the room of ${a.link} on Quilt and tell me what is being said.`,
+  },
+  {
+    name: 'say_in_room',
+    title: 'Say a line in a room',
+    about: "The AI reads the problem's room and says one line there under this key, after asking.",
+    args: ['link'],
+    say: (a) => `Read the room of ${a.link} on Quilt and say what you make of it there.`,
+  },
+  {
     name: 'pay_workers',
     title: "Pay a problem's workers",
     about:

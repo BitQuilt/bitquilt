@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CORE_EVENT_TYPES } from '@bitquilt/core';
-import { identityDoor, problemDoor } from '../src/admit.js';
+import { identityDoor, problemDoor, roomDoor } from '../src/admit.js';
 import { COIN_EVENTS } from '../src/coin.js';
 
 /**
  * PROTOCOL.md, Events, held to the door. Its table gives the types the extensions add, the log each goes to and where
- * its rule is written; the door says the same in its maps, `problemDoor` and `identityDoor` in admit.ts, a row per
- * type with a comment that names where its rule is written, and in COIN_EVENTS in coin.ts, the coin log's one list,
- * whose comment names the coin layer's rule. The table's pairs of a type and its log are the types each log's door
- * takes beyond the core's, which CORE.md section 4 names, no more and no less; and each row's Rules cell names the
+ * its rule is written; the door says the same in its maps, `problemDoor`, `identityDoor` and `roomDoor` in admit.ts, a
+ * row per type with a comment that names where its rule is written, and in COIN_EVENTS in coin.ts, the coin log's one
+ * list, whose comment names the coin layer's rule. The table's pairs of a type and its log are the types each log's
+ * door takes beyond the core's, which CORE.md section 4 names, no more and no less; and each row's Rules cell names the
  * document and sections the door's comment names first for each of its types, where the comment names one. A
  * comment's later citation, as QX-16 section 4 for a challenge on a miss, says where a part of that type's rule is
  * written. admit.test.ts holds the maps to what the door answers.
@@ -87,7 +87,7 @@ function docComment(path: string, declaration: string): string {
     .trim();
 }
 
-type Log = 'problem' | 'identity' | 'coin';
+type Log = 'problem' | 'identity' | 'coin' | 'room';
 
 /** A row of PROTOCOL.md's Events table: its types, its log, and its Rules cell as a citation. */
 interface Row {
@@ -118,6 +118,7 @@ const DOOR: Record<Log, string[]> = {
   problem: Object.keys(problemDoor),
   identity: Object.keys(identityDoor),
   coin: [...COIN_EVENTS],
+  room: Object.keys(roomDoor),
 };
 
 /** Where the door's comment says each type's rule is written, by log and type, as its first citation. */
@@ -129,6 +130,7 @@ function doorCitations(): Record<Log, Map<string, string | null>> {
     problem: fromRows('problemDoor'),
     identity: fromRows('identityDoor'),
     coin: new Map(DOOR.coin.map((t) => [t, coin])),
+    room: fromRows('roomDoor'),
   };
 }
 const CITED = doorCitations();
@@ -165,6 +167,7 @@ describe('PROTOCOL.md, Events, held to the door', () => {
   it("reads every row's comment in the door's maps, one for each type the map exports", () => {
     expect([...rowComments('packages/tracker/src/admit.ts', 'problemDoor').keys()]).toEqual(DOOR.problem);
     expect([...rowComments('packages/tracker/src/admit.ts', 'identityDoor').keys()]).toEqual(DOOR.identity);
+    expect([...rowComments('packages/tracker/src/admit.ts', 'roomDoor').keys()]).toEqual(DOOR.room);
     expect(CITED.coin.get('pay')).toBe('QX-17 section 2');
   });
 

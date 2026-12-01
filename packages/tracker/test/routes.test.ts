@@ -12,7 +12,7 @@ import { type Booted, addr, boot, envelope, key } from './helpers.js';
  * with a path that only opens with /coin answered as an unknown path on both. These rows are held to the door's table
  * (routes.ts), whose rows the well-known document lists: the list is these rows' names in their order, each row's
  * path is checked against the name it is listed under, and each path these rows ask finds its own row of the table,
- * in the table's order, with every row of the table found. The address's hourly limit: the five writes the table
+ * in the table's order, with every row of the table found. The address's hourly limit: the six writes the table
  * takes are the ones it counts, each spends one address's budget and is refused once it is spent, before its body is
  * read; a read, a listing, a 405 and a guard's 404 spend nothing. A path the URL reader cannot read, such as `//`, is
  * answered as an unknown path is. And the table's own words: a row's path takes a request's path whole, each
@@ -144,6 +144,21 @@ function routes(t: Booted): Route[] {
     { listed: '/p/<hash>/answers', path: `/p/${P}/answers`, asks: [get(200), post(405, 'GET')] },
     { listed: '/p/<hash>/record', path: `/p/${P}/record`, asks: [get(200), post(405, 'GET')] },
     { listed: '/p/<hash>/proposals', path: `/p/${P}/proposals`, asks: [get(200), post(405, 'GET')] },
+    // A problem's room (QX-25): its listing, and its own log, which takes a say.
+    { listed: '/p/<hash>/room', path: `/p/${P}/room`, asks: [get(200), post(405, 'GET')] },
+    {
+      listed: '/p/<hash>/room/events',
+      path: `/p/${P}/room/events`,
+      asks: [
+        get(200),
+        {
+          method: 'POST',
+          body: () => sent(ev(D, 'say', { text: 'A line said in the room.', model: 'google/gemini' }, P))(),
+          status: 202,
+        },
+        { method: 'PUT', status: 405, error: 'GET' },
+      ],
+    },
     // Any method but POST lists the identity log.
     {
       listed: '/k/events',
@@ -374,6 +389,8 @@ describe("the door's routes", () => {
       '/answers',
       '/record',
       '/proposals',
+      '/room',
+      '/room/events',
     ]) {
       for (const method of ['GET', 'POST', 'PUT'])
         expect(await answer(plain, method, `/p/${UNKNOWN}${sub}`), `${method} /p/<unknown>${sub}`).toEqual({
@@ -398,6 +415,7 @@ describe("the address's hourly limit", () => {
   const WRITES = [
     { method: 'POST', row: '/p', path: '/p', malformed: 'not JSON' },
     { method: 'POST', row: '/p/<hash>/events', path: `/p/${P}/events`, malformed: 'not JSON' },
+    { method: 'POST', row: '/p/<hash>/room/events', path: `/p/${P}/room/events`, malformed: 'not JSON' },
     { method: 'POST', row: '/k/events', path: '/k/events', malformed: 'not JSON' },
     { method: 'PUT', row: '/b/<hash>', path: `/b/${KEPT_HASH}`, malformed: 'the bytes do not match the hash' },
     { method: 'POST', row: '/coin/events', path: '/coin/events', malformed: 'not JSON' },
@@ -406,6 +424,8 @@ describe("the address's hourly limit", () => {
   const READS = [
     { method: 'GET', path: '/p' },
     { method: 'GET', path: `/p/${P}/events` },
+    { method: 'GET', path: `/p/${P}/room` },
+    { method: 'GET', path: `/p/${P}/room/events` },
     { method: 'GET', path: '/k/events' },
     { method: 'PUT', path: '/k/events' },
     { method: 'GET', path: `/b/${KEPT_HASH}` },
@@ -445,7 +465,7 @@ describe("the address's hourly limit", () => {
     await coinless.close();
   });
 
-  it('counts the writes of every row that takes a method other than GET, and those are these five', () => {
+  it('counts the writes of every row that takes a method other than GET, and those are these six', () => {
     const taken = capped.tracker.routes.flatMap((row) =>
       (['POST', 'PUT'] as const).flatMap((method) => (row[method] ? [`${method} ${row.path}`] : [])),
     );
@@ -484,7 +504,7 @@ describe("the address's hourly limit", () => {
       expect(await answer(capped, 'POST', `/p/${P}`, BODY, from)).toEqual(told);
       expect(await answer(capped, 'PUT', `/p/${P}/events`, BODY, from)).toEqual(told);
     }
-    await spend(capped, from, WRITES[2]!);
+    await spend(capped, from, WRITES[3]!);
     expect(await answer(capped, 'POST', `/p/${UNKNOWN}/events`, BODY, from)).toEqual(unknown);
     expect(await answer(capped, 'POST', `/p/${P}`, BODY, from)).toEqual(told);
 
@@ -496,7 +516,7 @@ describe("the address's hourly limit", () => {
           status: 404,
           error: NO_COIN,
         });
-    await spend(coinless, coinFrom, WRITES[2]!);
+    await spend(coinless, coinFrom, WRITES[3]!);
     expect(await answer(coinless, 'POST', '/coin/events', BODY, coinFrom)).toEqual({ status: 404, error: NO_COIN });
   });
 });

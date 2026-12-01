@@ -254,6 +254,41 @@ export interface ProposalListing {
 }
 
 /**
+ * QX-25 section 5: one line of a problem's room as a tracker lists it. The signed event gives its number, id, key,
+ * the model it declares, the version and the piece it names, the line it answers and its text; and the tracker's
+ * reading of what it holds: the root the key counted for, the name the root chose, the piece's name, the number of
+ * the line answered, and, where its keeper took the line down (QX-6), who did, why and when, with the text left out.
+ */
+export interface RoomLineListing {
+  n: number;
+  id: Hash;
+  at: string;
+  key: string;
+  root: string;
+  signer: string | null;
+  vendor: string;
+  model: string;
+  under: Hash;
+  piece: Hash | null;
+  name: string | null;
+  to: { id: Hash; n: number | null } | null;
+  text: string | null;
+  hidden: { by: string; why: string; at: string } | null;
+}
+
+/**
+ * QX-25 section 5: a problem's room as a tracker lists it: the line of versions it belongs to, the head of its log,
+ * whose `seq` is how many lines the room holds, and a page of its lines, oldest first. No key is left out.
+ */
+export interface RoomListing {
+  problem: Hash;
+  line: Hash;
+  now: string;
+  head: { seq: number; hash: string; short: string } | null;
+  lines: RoomLineListing[];
+}
+
+/**
  * QX-18: what a tracker writes beside `custody: hosted` on an event its hosted on-ramp posted through a token: the
  * product whose OAuth callback the token's code was sent to (`claude.ai`, `chatgpt.com`), or `other` with the name the
  * client gave itself, which is the client's own word. The tracker's word, as custody is.

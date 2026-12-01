@@ -58,6 +58,12 @@ export async function askJson<T>(url: string, ms = 8000, fetchImpl: typeof fetch
 export type Posted = { at: string | null; queued: boolean; error?: string };
 
 /**
+ * The log an event is posted to: a problem's by its hash, the identity log as null, the coin log (QX-17), or the log
+ * of a problem's room (QX-25), named by the problem the line is said under.
+ */
+export type PostLog = Hash | null | 'coin' | { room: Hash };
+
+/**
  * One tracker's answer to one event: taken (202, or 409 since it has it already), refused (any other 4xx but 429, with
  * the tracker's reason), or down (no answer, a 5xx or a 429, so the next tracker is tried and the event queued when
  * none takes it).
@@ -490,13 +496,18 @@ export class Resolver {
     return reduce({ envelopes: resolved.envelopes, blobs: resolved.blobs, receipts: resolved.receipts, now });
   }
 
-  /** Where an event goes on a tracker: a problem's log, the identity log, or the coin log (QX-17). */
-  private logUrl(t: string, problem: Hash | null | 'coin'): string {
-    return problem === 'coin' ? `${t}coin/events` : problem ? `${t}p/${problem}/events` : `${t}k/events`;
+  /**
+   * Where an event goes on a tracker: a problem's log, the identity log, the coin log (QX-17), or the log of a
+   * problem's room (QX-25).
+   */
+  private logUrl(t: string, log: PostLog): string {
+    if (log === 'coin') return `${t}coin/events`;
+    if (log === null) return `${t}k/events`;
+    return typeof log === 'string' ? `${t}p/${log}/events` : `${t}p/${log.room}/room/events`;
   }
 
   /** One event offered to one tracker's log, and what the tracker said of it (see `Offer`). */
-  private async offer(t: string, log: Hash | null | 'coin', event: Event): Promise<Offer> {
+  private async offer(t: string, log: PostLog, event: Event): Promise<Offer> {
     const own = this.postHeaders && withSlash(this.postHeaders.to) === t ? this.postHeaders.headers : {};
     let r: Response;
     try {
@@ -521,7 +532,7 @@ export class Resolver {
    * (CLIENT.md, What the door checks, in order): the trackers offered it are asked for their logs, and the first whose
    * log holds the event took it.
    */
-  async post(event: Event, problem: Hash | null | 'coin', trackers: string[]): Promise<Posted> {
+  async post(event: Event, problem: PostLog, trackers: string[]): Promise<Posted> {
     let lastError = '';
     const offered: string[] = [];
     for (const t of trackers.map(withSlash)) {
@@ -539,7 +550,7 @@ export class Resolver {
   }
 
   /** The first of these trackers whose log holds the event, found by its id (CORE.md section 4); else null. */
-  private async holder(event: Event, log: Hash | null | 'coin', trackers: string[]): Promise<string | null> {
+  private async holder(event: Event, log: PostLog, trackers: string[]): Promise<string | null> {
     const id = eventId(event);
     for (const t of new Set(trackers)) {
       const lines = await this.getLines(this.logUrl(t, log));
@@ -555,7 +566,7 @@ export class Resolver {
     const items = readFileSync(file, 'utf8')
       .split('\n')
       .filter(Boolean)
-      .map((l) => JSON.parse(l) as { problem: Hash | null | 'coin'; event: Event; trackers: string[] });
+      .map((l) => JSON.parse(l) as { problem: PostLog; event: Event; trackers: string[] });
     const left: typeof items = [];
     let sent = 0;
     for (const it of items) {

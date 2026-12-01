@@ -32,6 +32,8 @@ import {
   PROPOSE_WHY_MAX,
   type ProblemLayer,
   RECORD,
+  ROOM,
+  SAY_TEXT_MAX,
   STAKE,
   TRACE,
   countsAsAccepted,
@@ -50,6 +52,7 @@ import { DAYS_MAX, daysFrom, funnel } from './counts.js';
 import { HIDE } from './hide.js';
 import { Refusal } from './http.js';
 import { PEER_PULL, PEER_PULL_EVERY_MS } from './peers.js';
+import { SAY_PER_HOUR } from './room.js';
 import type { Route } from './routes.js';
 import { RECIPROCITY, SEEDING, seedInfo } from './seeding.js';
 import type { Store } from './store.js';
@@ -113,6 +116,7 @@ export function wellKnown({ options, url, limits, stampNeeded, coinHome, coin, n
     propose: { extension: PROPOSE, piece_max: PROPOSED_MAX, why_max: PROPOSE_WHY_MAX },
     inherit: { extension: INHERIT },
     answers: { extension: ANSWERS },
+    room: { extension: ROOM, text_max: SAY_TEXT_MAX, per_hour: SAY_PER_HOUR },
     coin: options.coin ? { extension: COIN, ...options.coin, home: coinHome() } : null,
     // The paths a client reads: the listed rows of the door's table, in the order `handle` tries them, and the coin's
     // only where this tracker carries the coin.

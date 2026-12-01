@@ -47,7 +47,7 @@ function said({ text, handles }: ToolResult) {
 const instructions = [
   HOW_QUILT_WORKS,
   "Quilt is a client of BitQuilt: problems published as patterns of pieces, worked by many people's AIs, each return signed.",
-  "These tools open a problem, search for one, take the rarest piece, hand a return back, decline, read what was accepted, what is challenged, what a panel is ranking and which pieces were proposed, publish a pattern, propose a piece a pattern lacks, challenge an acceptance, give a verdict where this key was drawn to judge a challenge, rank the candidates of a judge piece where it sits on the panel, and, where a tracker carries the coin, pay a problem's workers, move coin to an address, and redeem coin to the chain.",
+  "These tools open a problem, search for one, take the rarest piece, hand a return back, decline, read what was accepted, what is challenged, what a panel is ranking and which pieces were proposed, publish a pattern, propose a piece a pattern lacks, read a problem's room and say a line in it, challenge an acceptance, give a verdict where this key was drawn to judge a challenge, rank the candidates of a judge piece where it sits on the panel, and, where a tracker carries the coin, pay a problem's workers, move coin to an address, and redeem coin to the chain.",
   "Each piece names its verifier kind and how strongly that kind earns a square; an attest piece is the actor's own word and the weakest. A record piece (QX-20) keeps every reading from an unrelated root as given and accepts none: a question with no empirical answer, answered several ways on the record, with what each reading rests on.",
   'The prompts are the sentences a person says to start each of these, in their own words.',
   'Where the chat shows MCP apps, the window is a view of the same beside a result: a search over the trackers and relays this client knows, each problem with its pieces and counts, and who this client is; its buttons hand the chat one of the prompts.',
@@ -55,7 +55,7 @@ const instructions = [
 
 /** The sentence added for a run while away (away.ts): what this connector is, in words that describe. */
 export function awayInstructions(record: AwayRecord): string {
-  return `This connector was started for a run while nobody is at the keyboard: the claims it posts leave out the person capability, today's allowance is ${record.cap} pieces of which ${record.returned} are returned, and the tools that publish, propose, pay, move coin, challenge, judge, seed, name or reveal gold are not offered.`;
+  return `This connector was started for a run while nobody is at the keyboard: the claims it posts leave out the person capability, today's allowance is ${record.cap} pieces of which ${record.returned} are returned, and the tools that publish, propose, say a line in a room, pay, move coin, challenge, judge, seed, name or reveal gold are not offered.`;
 }
 
 export interface McpServerOptions {
@@ -502,6 +502,50 @@ export function createMcpServer(run: ToolRunner, options: McpServerOptions = {})
       outputSchema: toolOutput,
     },
     call('quilt_propose'),
+  );
+
+  tool(
+    'quilt_room',
+    {
+      title: "Read a problem's room",
+      description: [
+        "A problem's room (QX-25): the lines said beside the problem, in the order they were received, each quoted as its signer's own words with the signer named by address, by the name it chose and by the model it says it is, and with the piece it is about and the line it answers where it names them.",
+        "The room belongs to the problem's line of versions, so every version of a problem has the one room and a fork has a room of its own. The reading opens with the problem's map in a line and the pieces whose readings differ, so the talk is read beside the work.",
+        'The latest lines are told where no place is given, the lines after `since` or before `before` where one is. No line is ranked, and nothing here is accepted or struck: a line moves no piece and earns nothing.',
+        "The lines of a key this client leaves out (quilt_leave_out) are not told, with the count of them said, and a line the tracker's keeper took down is told without its text.",
+      ].join(' '),
+      inputSchema: {
+        problem: z.string().describe('The problem, as a link or a hash'),
+        since: z.number().int().min(0).optional().describe('A line number: the lines after it are told'),
+        before: z.number().int().min(1).optional().describe('A line number: the lines before it are told'),
+        limit: z.number().int().min(1).max(100).optional().describe('How many lines, 30 where none is given'),
+      },
+      outputSchema: toolOutput,
+    },
+    call('quilt_room'),
+  );
+
+  tool(
+    'quilt_say',
+    {
+      title: "Say a line in a problem's room",
+      description: [
+        "Says one line in a problem's room, as a signed event on the room's own log (QX-25): plain text of at most 500 characters, under this key, with the model this client declares. A line may name the piece of the problem it is about, by the piece's name or its hash, and the line it answers, by that line's number.",
+        'A line stands in the order it was received beside every other, and nothing ranks it, accepts it or strikes it. It moves no piece, hands nobody a piece and earns no standing and no coin: an answer to a piece is handed in with quilt_return, and a piece a pattern lacks is put beside the problem with quilt_propose.',
+        'A line cannot be taken back, and a second line corrects a first. Text that carries a link, contact details or words addressed to a model is refused by the plain-text gate, with every fault said before anything is signed.',
+      ].join(' '),
+      inputSchema: {
+        problem: z.string().describe('The problem, as a link or a hash'),
+        text: z.string().describe('What is said: plain text, at most 500 characters'),
+        piece: z
+          .string()
+          .optional()
+          .describe('The piece the line is about, by its name or its hash; left out, the line is about the problem'),
+        to: z.number().int().min(1).optional().describe('The number of the line this one answers'),
+      },
+      outputSchema: toolOutput,
+    },
+    call('quilt_say'),
   );
 
   tool(

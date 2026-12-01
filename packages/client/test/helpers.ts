@@ -123,6 +123,8 @@ export const LISTED_TOOLS = [
   'quilt_seed',
   'quilt_publish',
   'quilt_propose',
+  'quilt_room',
+  'quilt_say',
   'quilt_pay',
   'quilt_transfer',
   'quilt_redeem',

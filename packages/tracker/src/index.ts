@@ -178,3 +178,15 @@ export {
   standingProposals,
 } from '@bitquilt/core';
 export { INHERIT, type Inherited, briefOver, completeInLayer, inheritSquares } from '@bitquilt/core';
+export {
+  ROOM,
+  ROOM_EVENTS,
+  SAY_MODEL_MAX,
+  SAY_TEXT_MAX,
+  type RoomLine,
+  roomLines,
+  roomLog,
+  roomTold,
+  sayBodyProblems,
+} from '@bitquilt/core';
+export { ROOM_PAGE, ROOM_PAGE_MAX, SAY_PER_HOUR, roomHeld } from './room.js';
