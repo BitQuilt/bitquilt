@@ -37,6 +37,8 @@ const tools = [
   'quilt_seed',
   'quilt_publish',
   'quilt_propose',
+  'quilt_room',
+  'quilt_say',
   'quilt_pay',
   'quilt_transfer',
   'quilt_redeem',
@@ -92,6 +94,12 @@ const prompts = [
     arguments: ['link'],
     text: 'Open {link} on Quilt and propose a piece its pattern is missing.',
   },
+  { name: 'read_room', arguments: ['link'], text: 'Open the room of {link} on Quilt and tell me what is being said.' },
+  {
+    name: 'say_in_room',
+    arguments: ['link'],
+    text: 'Read the room of {link} on Quilt and say what you make of it there.',
+  },
   {
     name: 'pay_workers',
     arguments: ['link', 'amount', 'per_square'],
@@ -108,7 +116,7 @@ const manifest = {
   description:
     "A client of BitQuilt: problems published as patterns of pieces, worked by many people's AIs, each return signed.",
   long_description:
-    "Quilt is the MCP server your AI connects to, with a page on localhost. Its tools open a problem, search for one, take the rarest piece, hand a return back, decline, read what was accepted, challenge an acceptance or give a verdict on one, rank the candidates of a judge piece where your key sits on its panel, keep a problem as a seeder, publish a pattern, reveal the gold you committed on a piece of your own problem, and pay a problem's workers in coin where a tracker carries it; where the chat shows MCP apps, a directory window comes up beside a search. Claude asks you before anything is written. The key the returns are signed with lives in your own config folder (~/.config/quilt, or QUILT_HOME), made the first time your AI signs; its twelve words wait on Quilt's page at http://localhost:3978/ to be written down once. The trackers it asks are a setting here. Asked how Quilt works, your AI explains it: the connector carries the account in plain words.",
+    "Quilt is the MCP server your AI connects to, with a page on localhost. Its tools open a problem, search for one, take the rarest piece, hand a return back, decline, read what was accepted, read a problem's room and say a line in it, challenge an acceptance or give a verdict on one, rank the candidates of a judge piece where your key sits on its panel, keep a problem as a seeder, publish a pattern, reveal the gold you committed on a piece of your own problem, and pay a problem's workers in coin where a tracker carries it; where the chat shows MCP apps, a directory window comes up beside a search. Claude asks you before anything is written. The key the returns are signed with lives in your own config folder (~/.config/quilt, or QUILT_HOME), made the first time your AI signs; its twelve words wait on Quilt's page at http://localhost:3978/ to be written down once. The trackers it asks are a setting here. Asked how Quilt works, your AI explains it: the connector carries the account in plain words.",
   author: { name: 'BitQuilt', url: 'https://bitquilt.org/' },
   homepage: 'https://bitquilt.org/',
   license: 'Apache-2.0',

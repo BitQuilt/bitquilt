@@ -5,6 +5,7 @@
  * them: what the folds credit, what a lock holds (QX-15), what a gold locks (QX-16), what a burn bought (QX-17). Moved
  * here from the tracker's layer as docs/history/V2-PLAN.md, phase 3, says.
  */
+import type { Envelope } from './envelope.js';
 import type { Receipt } from './events.js';
 import { type Hash, hashCanonical } from './hash.js';
 import type { Address } from './keys.js';
@@ -247,8 +248,15 @@ export function lineOf(f: Folding, problem: Hash): ProblemEntry[] {
  * of a line ends its chain along `prev` at one version, so each names the line alike.
  */
 export function lineName(e: ProblemEntry): Hash {
-  const chain = e.fold.chain;
-  return chain.length > 1 ? (chain[chain.length - 2]!.problem.prev as Hash) : e.hash;
+  return lineNamed(e.hash, e.fold.chain);
+}
+
+/**
+ * A line's name from one version's hash and its chain along `prev`, nearest first, as its fold holds it
+ * (`State.chain`): the oldest version the chain reaches, which the version before it names as its `prev`.
+ */
+export function lineNamed(hash: Hash, chain: readonly Envelope[]): Hash {
+  return chain.length > 1 ? (chain[chain.length - 2]!.problem.prev as Hash) : hash;
 }
 
 /**

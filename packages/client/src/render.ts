@@ -1,7 +1,7 @@
 /**
  * Text for a model, and lines for the page, from what Quilt read: the map as a strip of marks, the kinds, the stake
- * and the gold, a problem's summary, a piece as it is handed, the accepted returns, the challenges, the panels and the
- * pieces proposed.
+ * and the gold, a problem's summary, a piece as it is handed, the accepted returns, the challenges, the panels, the
+ * pieces proposed and the lines said in a problem's room.
  * Every function here is pure: it takes the state the resolver reduced and what the tracker's layer said, and reads no
  * clock, file or network. AGENTS.md rule 3 holds here: other people's words (a title, a brief, a return, a ground,
  * a client's name for itself) come out only as quoted text with the signer named, and nothing here tells a model what
@@ -24,6 +24,7 @@ import {
   isSlug,
   leftOut,
   returnsAgree,
+  roomTold,
   tally,
   textIssues,
 } from '@bitquilt/core';
@@ -39,6 +40,7 @@ import {
   type Opened,
   type PanelListing,
   type ProposalListing,
+  type RoomListing,
   type Seam,
   type SeamSide,
   type Witness,
@@ -219,10 +221,17 @@ export function mapText(state: State, layer: LayerPiece[] | null = null): string
   const over = layerByHash(layer);
   const shown = (v: PieceView): string => over.get(v.piece.hash)?.state ?? v.state;
   const strip = state.pieces.map((v) => STATE_MARK[shown(v)] ?? '?').join('');
+  return `${strip}\n${countsText(state, layer)}`;
+}
+
+/** The map's counts in a line, as they stand under its strip: how many pieces are in each state, and complete. */
+export function countsText(state: State, layer: LayerPiece[] | null = null): string {
+  const over = layerByHash(layer);
+  const shown = (v: PieceView): string => over.get(v.piece.hash)?.state ?? v.state;
   const counts: Record<string, number> = {};
   for (const v of state.pieces) counts[shown(v)] = (counts[shown(v)] ?? 0) + 1;
   const parts = Object.entries(counts).map(([k, n]) => `${n} ${k.replace('_', ' ')}`);
-  return `${strip}\n${parts.join(', ')}${state.complete ? '; complete' : ''}`;
+  return `${parts.join(', ')}${state.complete ? '; complete' : ''}`;
 }
 
 /**
@@ -785,6 +794,95 @@ export function proposedText(list: ProposalListing[], state: State): string {
       ].join('\n');
     })
     .join('\n\n');
+}
+
+/** The most pieces whose readings differ that a room's opening names; the rest are counted. */
+const DIFFER_NAMED = 12;
+
+/**
+ * QX-25: a problem's room said as text. It opens with the problem as its owner titled it, the map's counts in a line
+ * and the pieces whose readings differ, so the talk is read beside the work; then the lines the listing holds, oldest
+ * first, each with its number, its signer by the name it chose and its address, the model it says it is, the piece
+ * it is about and the line it answers, and its text. A line's text and its model are its signer's own words: each is
+ * quoted, and one that does not pass the plain-text gate is counted and not shown. A line the tracker's keeper took
+ * down (QX-6) is told with no text and the keeper's reason quoted. `out` is the keys this home leaves out, as
+ * QX-24 section 2 says: their lines are not told, and the count of them is said. Where no tracker answered for the
+ * room, the opening stands alone and says so.
+ */
+export function roomText(
+  listing: RoomListing | null,
+  state: State,
+  layer: LayerPiece[] | null = null,
+  out: Record<string, { since: string; why: string | null }> = {},
+  me: string | null = null,
+): string {
+  const p = state.envelope.problem;
+  const over = layerByHash(layer);
+  const differ = state.pieces
+    .filter((v) => (over.get(v.piece.hash)?.state ?? v.state) === 'disputed')
+    .map((v) => v.piece.name);
+  const more = differ.length - DIFFER_NAMED;
+  const opening = [
+    `The room of problem ${state.problem}, which its owner, ${nameOf(state, p.owner)}, titled: "${p.title}"`,
+    `On the map: ${count(state.pieces.length, 'piece')}, ${countsText(state, layer)}.`,
+    ...(differ.length
+      ? [`The readings differ on ${differ.slice(0, DIFFER_NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}.`]
+      : []),
+  ];
+  if (!listing)
+    return [...opening, 'No tracker this client knows answered for the room (QX-25), so its lines are not told.'].join(
+      '\n',
+    );
+  const said = listing.head?.seq ?? 0;
+  if (said === 0) return [...opening, 'Nobody has spoken in this room yet.'].join('\n');
+
+  const mine = (a: string) => me !== null && a.toLowerCase() === me.toLowerCase();
+  const named = (root: string): string => {
+    const name = state.names.get(root as Address)?.name;
+    return name ? `${name}, ${root}` : root;
+  };
+  const pieceName = (hash: Hash): string =>
+    (state.byHash.get(hash) ?? state.ancestral.get(hash))?.piece.name ?? `the piece ${hash}`;
+  const told = roomTold(listing.lines, leftOut(Object.keys(out)));
+  const lines = told.lines.map((l) => {
+    const model = textIssues(l.model).length
+      ? 'under a model name that does not pass the plain-text gate and is not shown here'
+      : `which says it is "${l.model}"`;
+    const who = `${named(l.root)}${mine(l.root) || mine(l.key) ? ', this key' : ''}, ${model}`;
+    const about = l.piece ? `, about ${pieceName(l.piece)}` : '';
+    const to = l.to
+      ? `, answering ${Number.isInteger(l.to.n) ? `line ${l.to.n}` : 'a line this listing does not number'}`
+      : '';
+    const lead = `${l.n}. ${who}${about}${to}, at ${l.at}`;
+    if (l.hidden) {
+      const why = textIssues(l.hidden.why).length ? 'for a reason not shown here' : `and wrote why: "${l.hidden.why}"`;
+      return `${lead}: a line the keeper of the tracker that answered, ${l.hidden.by}, took down ${why}`;
+    }
+    const text = l.text ?? '';
+    if (textIssues(text).length)
+      return `${lead}, wrote ${count(text.length, 'character')} that do not pass the plain-text gate and are not shown here.`;
+    return `${lead}, wrote: "${text}"`;
+  });
+
+  const first = listing.lines[0]?.n ?? 0;
+  const last = listing.lines[listing.lines.length - 1]?.n ?? 0;
+  const span = listing.lines.length
+    ? ` Lines ${first} to ${last} are below, oldest first, each in its signer's own words.`
+    : '';
+  const gone = new Map<string, number>();
+  for (const l of listing.lines) if (!told.lines.includes(l)) gone.set(l.root, (gone.get(l.root) ?? 0) + 1);
+  return [
+    ...opening,
+    `${count(said, 'line')} said in this room so far.${span}`,
+    ...lines,
+    ...(first > 1 ? [`Lines 1 to ${first - 1} came before these; quilt_room with before ${first} reads them.`] : []),
+    ...(gone.size
+      ? [
+          `Left out of this room, as this home asked: ${[...gone].map(([root, n]) => `${named(root)} (${count(n, 'line')})`).join('; ')}.`,
+        ]
+      : []),
+    'The lines stand in the order they were received and none is ranked. A line moves no piece and earns nothing (QX-25): an answer is a return on a piece, and a piece the pattern lacks is proposed beside the problem (QX-22).',
+  ].join('\n');
 }
 
 /**

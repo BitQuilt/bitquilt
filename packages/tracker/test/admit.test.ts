@@ -4,6 +4,7 @@ import {
   type Hash,
   PIECE_EVENT_TYPES,
   PROPOSE_EVENTS,
+  ROOM_EVENTS,
   TRACE_EVENTS,
   type Unsigned,
   newNonce,
@@ -12,6 +13,7 @@ import {
   signObject,
   stamp,
 } from '@bitquilt/core';
+import { roomDoor } from '../src/admit.js';
 import { CHALLENGE_EVENTS } from '../src/challenge.js';
 import { GOLD_EVENTS } from '../src/gold.js';
 import { STAKE_EVENTS } from '../src/stake.js';
@@ -30,7 +32,9 @@ import { VERDICT, addr, boot, envelope, key } from './helpers.js';
  * naming a problem is told it names none. A version's slug is held to the envelope's rule, "problem.slug: lower-case
  * letters, digits and hyphens, at most 64", in the same words for `body.slug`: a slug that climbs out of a folder,
  * names one, is in upper case, is empty or runs to 65 is refused, and a slug of one character, of 64 or with hyphens
- * is taken and sets the owner's name.
+ * is taken and sets the owner's name. On a room's log (QX-25) the one type its extension's set names is let past
+ * to its own check, a say posted to the problem's log is sent to the room, and any other type is told what the
+ * room's log takes.
  */
 const owner = key(9),
   A = key(1),
@@ -283,5 +287,29 @@ describe("a version's slug, by the envelope's rule (CORE.md section 2)", () => {
       expect(await answer(`/p/${P}/events`, ev(owner, 'version', { slug, hash: P }, P)), slug).toEqual(TAKEN);
       expect(await t.get<{ hash: Hash }>(`/n/${addr(owner)}/${slug}`), slug).toEqual({ hash: P });
     }
+  });
+});
+
+describe("a room's log (QX-25)", () => {
+  it("lets past the extension's set and no other type", () => {
+    expect(Object.keys(roomDoor)).toEqual([...ROOM_EVENTS]);
+  });
+
+  it('answers a say from its own check, and takes one that is well formed', async () => {
+    expect(await answer(`/p/${P}/room/events`, ev(A, 'say', { text: 'A line.' }, P))).toEqual(
+      refusal('body.model: vendor/model or human, at most 80 characters'),
+    );
+    expect(await answer(`/p/${P}/room/events`, ev(A, 'say', { text: 'A line.', model: by.model }, P))).toEqual(TAKEN);
+  });
+
+  it("sends a say on the problem's log to the room, and says what the room's log takes to any other type", async () => {
+    expect(await answer(`/p/${P}/events`, ev(A, 'say', { text: 'A line.', model: by.model }, P))).toEqual(
+      refusal("a say goes to the problem's room"),
+    );
+    const takes = refusal("a room's log takes say");
+    for (const type of ['seed', 'pay', 'nonsense', 'constructor', 'toString', 'hasOwnProperty', '__proto__'])
+      expect(await answer(`/p/${P}/room/events`, ev(A, type, {}, P)), type).toEqual(takes);
+    expect(await answer(`/p/${P}/room/events`, ev(A, 'claim', { by }, P, S))).toEqual(takes);
+    expect(await answer(`/p/${P}/room/events`, ev(A, 'name', { name: 'Ada' }))).toEqual(takes);
   });
 });

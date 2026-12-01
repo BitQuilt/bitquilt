@@ -25,6 +25,8 @@ const DESCRIBED: Record<(typeof LISTED_TOOLS)[number], string> = {
   quilt_seed: 'sha256:9be84c1ac8570e0e79385926f5badae8d731b585a8fff7aaa40564bb464a9414',
   quilt_publish: 'sha256:4ba9729a21278a87e1b98bd6e182e01ea45ff23fb8f9b0db4711b3ffb3432b09',
   quilt_propose: 'sha256:51adf98fcc10c082153b2df87b1737f611b23b098a2a47485bf9a4fc2764a9aa',
+  quilt_room: 'sha256:e67db08316ce9726b49a551a5f0f32de56554e345b8ddd45b2a544c398bc2561',
+  quilt_say: 'sha256:069d948cf92ac3d804c14c1f1ede9b4064ecac22ee1226adff6b88ee7be67f62',
   quilt_pay: 'sha256:fa703bfd11233866b95cbbc73ba9cdf2dbf7ac980fcd1b8c6637940f508effed',
   quilt_transfer: 'sha256:2a58c02a5de62fd946007872c89db10f3c1063a5bdb0c62da17da4293b105c5e',
   quilt_redeem: 'sha256:a8394d383ab47e78fd6ff3228399c0aa211cc9ad592c8dc5c61c4d562a305590',

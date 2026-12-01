@@ -13,7 +13,7 @@ import type { Link } from './link.js';
 import type { LayerPiece } from './listings.js';
 import type { Published } from './quilt.js';
 import type { Library } from './library.js';
-import type { Posted, Resolved } from './resolver.js';
+import type { PostLog, Posted, Resolved } from './resolver.js';
 
 export interface Door {
   readonly config: Config;
@@ -27,11 +27,11 @@ export interface Door {
   /** An event signed with the home's key. */
   sign(unsigned: Unsigned): Event;
   /** A signed event posted as it is, the refusal in `posted` and not thrown. */
-  post(event: Event, log: Hash | null | 'coin', trackers: string[]): Promise<Posted>;
+  post(event: Event, log: PostLog, trackers: string[]): Promise<Posted>;
   /** Signs and posts; a refusal throws with the tracker's reason under `what`. */
   postSigned(
     unsigned: Unsigned,
-    log: Hash | null | 'coin',
+    log: PostLog,
     trackers: string[],
     what: string,
   ): Promise<{ event: Event; posted: Posted }>;

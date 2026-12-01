@@ -383,6 +383,21 @@ describe('the hosted on-ramp', () => {
     expect(posted.map((l) => l.event.type)).toEqual(['claim', 'commit', 'reveal']);
     expect(posted.every((l) => l.received[0]!.custody === 'hosted')).toBe(true);
     expect((posted[0]!.event.body as { by: { model: string } }).by.model).toBe(model);
+    // QX-25: a line said in the problem's room over plain HTTP is on the room's log with the custody mark, under the
+    // model the call names, and the room is read back the same way.
+    expect(names).toEqual(expect.arrayContaining(['quilt_room', 'quilt_say']));
+    const said = await call('quilt_say', { model, input: { problem, text: 'A line said over plain HTTP.' } });
+    expect(((await said.json()) as { text: string }).text).toContain('where it is line 1');
+    const room = (await (await fetch(`${base}p/${problem}/room/events`)).text())
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as Receipt);
+    expect(room.map((l) => [l.event.type, l.event.key, l.received[0]!.custody, l.event.body.model])).toEqual([
+      ['say', mine.address, 'hosted', model],
+    ]);
+    const read = (await (await call('quilt_room', { model, input: { problem } })).json()) as { text: string };
+    expect(read.text).toContain(`which says it is "${model}"`);
+    expect(read.text).toContain('wrote: "A line said over plain HTTP."');
     // The refusals: no model, a person's word for one, a body that is not JSON, an input the schema refuses, a tool
     // that is the card's or nobody's, the other method, and an address nobody holds.
     for (const body of [{}, { model: 'gpt' }, { model: 'human/person' }, { model, input: [] }, 'not json']) {

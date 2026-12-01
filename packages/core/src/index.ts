@@ -25,4 +25,5 @@ export * from './inherit.js';
 export * from './read.js';
 export * from './readings.js';
 export * from './answers.js';
+export * from './room.js';
 export * from './ledger.js';
