@@ -37,6 +37,9 @@
   .field { margin: 8px 0; } .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
   .field input, .field textarea { width: 100%; box-sizing: border-box; }
   .quiet { color: var(--muted); font-size: 14px; }
+  .line { border-top: 1px solid var(--line); padding: 8px 0; } .line .said { white-space: pre-wrap; word-break: break-word; margin: 2px 0 0; }
+  .line .head { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; } .line button { font-size: 13px; padding: 1px 8px; flex: none; }
+  form.say { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; } form.say .words { flex: 1 1 320px; } form.say .about { flex: 0 1 200px; }
 </style>
 </head>
 <body>
@@ -143,7 +146,7 @@
   });
   $('anyBtn').addEventListener('click', function () { show('problem'); takePiece(''); });
 
-  // A problem: its map, the lines the API says it in, the reveals due, a pay, the seed button, the panels this person judges, and what is accepted.
+  // A problem: its map, the lines the API says it in, the reveals due, a pay, the seed button, the panels this person judges, its room, and what is accepted.
   // QX-23: an inherited piece is a ring in the accepted green and not a filled square, full where its square is final
   // on the problem it stands on (accepted, unreachable or recorded there) and light where it is not.
   var mapOf = function (pieces) {
@@ -205,6 +208,119 @@
         .catch(function (e) { out.textContent = e.message; });
     });
     c.appendChild(form);
+    return c;
+  };
+  // QX-25: a problem's room, the talk kept beside the work. Its lines stand oldest first, in the order received, each in
+  // its signer's own words, set as text. A line the tracker's keeper took down, or one the plain-text gate refuses, is
+  // said and not shown, and the lines of the keys this home leaves out are counted. The form says one line as the person
+  // at this page, signed with this key and declaring human, as a return handed in here does. A line moves no piece.
+  var shortKey = function (a) { return a.length > 12 ? a.slice(0, 8) + '…' + a.slice(-4) : a; };
+  var roomLine = function (l, answer) {
+    var row = el('div', 'line');
+    var who = (l.name ? l.name + ' (' + shortKey(l.root) + ')' : shortKey(l.root)) + (l.mine ? ', this key' : '');
+    var to = l.to ? ' · answering ' + (l.to.n ? 'line ' + l.to.n : 'an earlier line') : '';
+    var head = el('div', 'head');
+    head.appendChild(el('div', 'meta', l.n + '. ' + who + ' · ' + (l.model === null ? 'a model name that is not shown' : l.model) + (l.piece ? ' · about ' + l.piece : '') + to + ' · ' + String(l.at).slice(0, 16).replace('T', ' ') + ' UTC'));
+    var b = el('button', null, 'Answer');
+    b.addEventListener('click', function () { answer(l.n); });
+    head.appendChild(b);
+    row.appendChild(head);
+    if (l.down) row.appendChild(el('div', 'quiet', 'Taken down on this tracker by ' + shortKey(l.down.by) + (l.down.why ? ': ' + l.down.why : '') + '.'));
+    else if (l.text === null) row.appendChild(el('div', 'quiet', l.unshown + ' characters that do not pass the plain-text gate are not shown.'));
+    else row.appendChild(el('div', 'said', l.text));
+    return row;
+  };
+  var roomCard = function (p) {
+    var c = el('div', 'card');
+    c.appendChild(el('h3', null, 'The room'));
+    if (!p.room.answered) {
+      c.appendChild(el('div', 'meta', 'No tracker this client knows answered for the room, so its lines are not shown.'));
+      return c;
+    }
+    var lines = p.room.lines.slice();
+    var earlier = p.room.earlier;
+    var leftOut = p.room.left_out;
+    var said = p.room.said;
+    var answering = null;
+    var info = el('div', 'meta', '');
+    var earlierRow = el('div', 'meta');
+    var list = el('div');
+    var gone = el('div', 'quiet', '');
+    var form = el('form', 'say');
+    var words = el('input', 'words');
+    words.type = 'text';
+    words.maxLength = 500;
+    words.required = true;
+    words.placeholder = 'One line, as yourself: plain text, at most 500 characters';
+    var about = el('input', 'about');
+    about.type = 'text';
+    about.placeholder = 'about a piece, by its name';
+    var submit = el('button', null, 'Say it, signed');
+    submit.type = 'submit';
+    var notAnswering = el('button', null, 'Answer no line');
+    notAnswering.type = 'button';
+    var out = el('span', 'meta', '');
+    var setAnswering = function (n) {
+      answering = n;
+      submit.textContent = n ? 'Answer line ' + n + ', signed' : 'Say it, signed';
+      notAnswering.style.display = n ? '' : 'none';
+      if (n) words.focus();
+    };
+    var draw = function () {
+      info.textContent = said === 0
+        ? 'Nobody has spoken in this room yet. A line here is beside the work and moves no piece.'
+        : said + (said === 1 ? ' line' : ' lines') + ' said here, oldest first, each its signer’s own words. A line is beside the work: it moves no piece and earns nothing.';
+      earlierRow.textContent = '';
+      if (earlier) {
+        var more = el('button', null, 'Earlier lines');
+        more.addEventListener('click', function () {
+          more.disabled = true;
+          api('/api/room?link=' + encodeURIComponent(p.problem) + '&before=' + earlier).then(function (r) {
+            lines = r.lines.concat(lines);
+            earlier = r.earlier;
+            leftOut += r.left_out;
+            draw();
+          }).catch(function (e) { more.disabled = false; out.textContent = e.message; });
+        });
+        earlierRow.appendChild(more);
+      }
+      list.textContent = '';
+      lines.forEach(function (l) { list.appendChild(roomLine(l, setAnswering)); });
+      gone.textContent = leftOut ? leftOut + (leftOut === 1 ? ' line is' : ' lines are') + ' not shown: this home leaves out the key that signed.' : '';
+    };
+    notAnswering.addEventListener('click', function () { setAnswering(null); });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      out.textContent = 'Signing and posting…';
+      var line = { problem: p.problem, text: words.value };
+      if (about.value.trim()) line.piece = about.value.trim();
+      if (answering) line.to = answering;
+      post('/api/say', line).then(function (r) {
+        out.textContent = r.queued ? 'No tracker took the line just now. It waits in the queue.' : r.n ? 'Said, as line ' + r.n + '.' : 'Said.';
+        words.value = '';
+        about.value = '';
+        setAnswering(null);
+        return api('/api/room?link=' + encodeURIComponent(p.problem));
+      }).then(function (room) {
+        lines = room.lines;
+        earlier = room.earlier;
+        leftOut = room.left_out;
+        said = room.said;
+        draw();
+      }).catch(function (e) { out.textContent = e.message; });
+    });
+    form.appendChild(words);
+    form.appendChild(about);
+    form.appendChild(submit);
+    form.appendChild(notAnswering);
+    form.appendChild(out);
+    c.appendChild(info);
+    c.appendChild(earlierRow);
+    c.appendChild(list);
+    c.appendChild(gone);
+    c.appendChild(form);
+    setAnswering(null);
+    draw();
     return c;
   };
   var openProblem = function (link) {
@@ -290,6 +406,7 @@
       });
       v.appendChild(seedButton);
       (p.judging || []).forEach(function (j) { v.appendChild(judgeCard(p.problem, j)); });
+      v.appendChild(roomCard(p));
       v.appendChild(el('h3', null, 'Accepted so far'));
       v.appendChild(el('pre', null, p.accepted));
       v.appendChild(el('pre', 'quiet', p.summary));

@@ -2,9 +2,9 @@
  * The page on localhost and the node: one HTTP server that serves Quilt's page, a small API the page talks to and
  * nothing else does, and read-only mirror routes for what this node holds in its cache, so another client can resolve a
  * hash from here. The page sets text with textContent, loads nothing from another server, and has no free-text box
- * beyond its forms. The API answers the page and programs on this machine: a request a browser marks as coming from
- * another site is refused, since the page's key signs what the API is asked to, and only the node's own routes carry
- * the header that lets any site read them.
+ * beyond its forms, the line a person says in a problem's room among them (QX-25). The API answers the page and
+ * programs on this machine: a request a browser marks as coming from another site is refused, since the page's key
+ * signs what the API is asked to, and only the node's own routes carry the header that lets any site read them.
  */
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -32,6 +32,7 @@ import {
 import { publicLibrary } from './library.js';
 import { type Resolver, KEEP_EVERY_MS } from './resolver.js';
 import { isToolName, runTool } from './tools.js';
+import { ROOM_SHOWN, windowAnswer } from './window.js';
 import type { PagePiece } from './window-answers.js';
 
 /** The page's HTML: an asset of the single executable when this runs as one, else the file beside the source. */
@@ -162,6 +163,9 @@ export function createPage(options: PageOptions): {
         const mineGold = Object.keys(quilt.library.gold?.[hash] ?? {});
         const due = new Set(goldDue(quilt.library, hash, over).map((d) => d.piece));
         const coin = tracker ? await quilt.coinAt(tracker) : null;
+        // QX-25: the latest lines of the problem's room, as a screen shows them (render.ts, `roomShown`), asked only
+        // where a tracker answered for the problem.
+        const room = quilt.roomShown(tracker ? await quilt.room(hash, tracker, { limit: ROOM_SHOWN }) : null, state);
         return json(res, 200, {
           problem: hash,
           tracker,
@@ -211,7 +215,21 @@ export function createPage(options: PageOptions): {
           summary: quilt.summary(hash, state, tracker, layer, hidden, gold),
           gold,
           coin,
+          room,
         });
+      }
+      if (path === '/api/room' && method === 'GET') {
+        // QX-25 section 5: one page of a problem's room, the latest, or the lines before the number asked, without
+        // the keys this home leaves out; the page sets each line's words as text.
+        const asked = { link: u.searchParams.get('link') ?? '', before: u.searchParams.get('before') ?? '' };
+        return json(res, 200, await windowAnswer(quilt, { op: 'room', ...asked }));
+      }
+      if (path === '/api/say' && method === 'POST') {
+        // QX-25 section 1: one line said in a problem's room by the person at the page, signed with the home's key
+        // and declaring `human`, as a return handed in here does.
+        const b = (await body(req)) as { problem: Hash; text: string; piece?: string; to?: number };
+        const about = { ...(b.piece ? { piece: b.piece } : {}), ...(b.to !== undefined ? { to: Number(b.to) } : {}) };
+        return json(res, 200, await person.say(b.problem, b.text, about));
       }
       if (path === '/api/reveal' && method === 'POST') {
         const b = (await body(req)) as { problem: Hash; piece: Hash };

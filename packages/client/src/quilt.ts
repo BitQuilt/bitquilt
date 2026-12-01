@@ -84,11 +84,13 @@ import {
   panelsText,
   pieceText,
   proposedText,
+  roomShown,
   roomText,
   summary,
   waitsText,
   witnessesOf,
 } from './render.js';
+import type { RoomPageView } from './window-answers.js';
 
 export type { CoinBalance } from './coin.js';
 export type { Door } from './door.js';
@@ -1839,6 +1841,14 @@ export class Quilt {
    */
   roomText(listing: RoomListing | null, state: State, layer: LayerPiece[] | null = null): string {
     return roomText(listing, state, layer, this.leftOut(), this.identity?.address ?? null);
+  }
+
+  /**
+   * A page of a problem's room as the page and the card show it to a person, without the keys this home leaves out
+   * and with this key's lines marked (render.ts, `roomShown`).
+   */
+  roomShown(listing: RoomListing | null, state: State): RoomPageView {
+    return roomShown(listing, state, this.leftOut(), this.identity?.address ?? null);
   }
 
   // The stake (QX-15): the rule a problem's owner sets. The work is in stake.ts, through the door, with the lock

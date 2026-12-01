@@ -75,7 +75,56 @@ export interface PieceRow extends MapPiece {
   seams: number;
 }
 
-/** The answer to `open`: a problem's map, with each piece's kind, grade and counts, and no briefs. */
+/**
+ * One line of a problem's room as the page and the window show it (QX-25 section 3): its number, the time of its
+ * receipt, its signer by the root it counts for and the name that root chose, the model it declares, the piece it is
+ * about and the line it answers, and what it says. A line's text and its model are its signer's own words, shown as
+ * text and never handed to an AI; each is null where it does not pass the plain-text gate, and the text is null too
+ * where the keeper of the tracker that answered took the line down (QX-6).
+ */
+export interface RoomRow {
+  n: number;
+  at: string;
+  root: string;
+  name: string | null;
+  /** Whether this client's own key signed the line or is the root it counts for. */
+  mine: boolean;
+  model: string | null;
+  /** The piece the line is about, by its name, or by its hash where this client's fold names no such piece. */
+  piece: string | null;
+  /** The line this one answers, by its number, or with no number where the room as listed does not hold it. */
+  to: { n: number | null } | null;
+  text: string | null;
+  /** How many characters the line says that are not shown, where its text does not pass the gate. */
+  unshown: number;
+  /** Who took the line down and why, the reason null where it does not pass the gate. */
+  down: { by: string; why: string | null } | null;
+}
+
+/**
+ * A page of a problem's room (QX-25 section 5): whether a tracker answered for it, how many lines the room holds, the
+ * lines of this page oldest first, how many of the page's lines are not shown because this home leaves out their keys
+ * (QX-24 section 2), and the number before which the lines earlier than this page stand, or null where there are
+ * none.
+ */
+export interface RoomPageView {
+  answered: boolean;
+  said: number;
+  lines: RoomRow[];
+  left_out: number;
+  earlier: number | null;
+}
+
+/** The answer to `room`: one page of a problem's room, the latest, or the lines before the number asked. */
+export interface RoomView extends RoomPageView {
+  op: 'room';
+  problem: string;
+}
+
+/**
+ * The answer to `open`: a problem's map, with each piece's kind, grade and counts, and no briefs, and the latest
+ * lines of its room.
+ */
 export interface ProblemMap {
   op: 'open';
   problem: string;
@@ -95,6 +144,7 @@ export interface ProblemMap {
   readers: number;
   vendors: string[];
   pieces: PieceRow[];
+  room: RoomPageView;
 }
 
 /** The answer to `hot` and to `follow`: the keys this person follows, each with its standing. */
@@ -199,4 +249,4 @@ export interface PagePiece extends MapPiece {
 }
 
 /** An answer of the reader, one per op; `follow` answers as `hot` does, and `handed` as `asked` does. */
-export type WindowAnswer = Searched | ProblemMap | Lib | Hot | Me | Totals | Phrases | Asked;
+export type WindowAnswer = Searched | ProblemMap | RoomView | Lib | Hot | Me | Totals | Phrases | Asked;
