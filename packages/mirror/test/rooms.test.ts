@@ -102,104 +102,110 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise<void>((r) => one.server.close(() => r())));
 
-describe("a problem's room in the mirror (QX-25 section 5; NODE.md sections 5 and 6)", () => {
-  it("keeps the room's chain under the hash its log begins at, a chain of the mirror's own that verifies, and says the room in the index", async () => {
-    const report = await mirror({ trackers: [one.base], out, now });
-    expect(report.refused).toEqual([]);
-    expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: 2, added: 2 }]);
-    const lines = linesOf(out, ROOM);
-    expect(verifyChain(lines, ROOM).ok).toBe(true);
-    expect(lines.map((l) => eventId(l.event))).toEqual([first, second]);
-    for (const l of lines) expect(l.received.map((w) => w.by)).toEqual(['http://t.test/', 'mirror']);
-    // A clone tells the room from the chain alone, as the door that took the lines tells it.
-    const told = roomLines(lines, (k) => k);
-    expect(told.map((l) => [l.n, l.text, l.to?.n ?? null])).toEqual([
-      [1, 'The report gives the date in its second section.', null],
-      [2, 'Its summary gives another date.', 1],
-    ]);
-    // A room nobody has spoken in is not taken: no file, and the index says none.
-    expect(existsSync(join(out, 'ledger', `${roomLog(Q)}.jsonl`))).toBe(false);
-    const index = indexOf(out);
-    expect(index.find((p) => p.hash === P)!.room).toEqual({ line: P, log: ROOM });
-    expect(index.find((p) => p.hash === Q)!.room).toBeNull();
-  });
-
-  it('only grows: a second run adds nothing, and a line said since is the one line added', async () => {
-    expect((await mirror({ trackers: [one.base], out, now })).rooms).toEqual([
-      { line: P, log: ROOM, lines: 2, added: 0 },
-    ]);
-    const third = await said(one.base, A, P, 'Both dates are in the report, one for each edition.', { to: second });
-    const before = linesOf(out, ROOM);
-    expect((await mirror({ trackers: [one.base], out, now })).rooms).toEqual([
-      { line: P, log: ROOM, lines: 3, added: 1 },
-    ]);
-    const after = linesOf(out, ROOM);
-    expect(after.slice(0, 2)).toEqual(before);
-    expect(eventId(after[2]!.event)).toBe(third);
-    expect(verifyChain(after, ROOM).ok).toBe(true);
-  });
-
-  it('keeps the one room for every version of a line, asked for once a run', async () => {
-    await publish(one.base, next);
-    await said(one.base, B, P2, 'Said under the second version.');
-    let asked = 0;
-    const counting: typeof fetch = (input, init) => {
-      if (String(input).includes('/room/events')) asked += 1;
-      return fetch(input, init);
-    };
-    const report = await mirror({ trackers: [one.base], out, now, fetchImpl: counting });
-    expect(report.refused).toEqual([]);
-    expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: 4, added: 1 }]);
-    expect(asked).toBe(1);
-    const index = indexOf(out);
-    for (const version of [P, P2]) expect(index.find((p) => p.hash === version)!.room).toEqual({ line: P, log: ROOM });
-    expect(readdirSync(join(out, 'ledger')).filter((f) => f === `${roomLog(P2)}.jsonl`)).toEqual([]);
-  });
-
-  it("keeps a line the tracker's keeper took down among the rest, with the hide on the identity log beside it", async () => {
-    expect((await post(one.base, 'k/events', ev(M, 'hide', { id: second, why: 'not about the report' }))).status).toBe(
-      202,
-    );
-    const told = (await (await fetch(`${one.base}p/${P}/room`)).json()) as { lines: { text: string | null }[] };
-    expect(told.lines[1]!.text).toBeNull();
-    const report = await mirror({ trackers: [one.base], out, now });
-    expect(report.refused).toEqual([]);
-    const kept = linesOf(out, ROOM)[1]!;
-    expect(eventId(kept.event)).toBe(second);
-    expect((kept.event.body as { text: string }).text).toBe('Its summary gives another date.');
-    const identity = readFileSync(join(out, 'ledger', 'identity.jsonl'), 'utf8');
-    expect(identity).toContain('"type":"hide"');
-    expect(identity).toContain(second);
-  });
-
-  it("anchors a room's head with the other heads when asked", async () => {
-    const fetchImpl: typeof fetch = async (input, init) =>
-      String(input) === 'https://cal.test/digest' ? new Response(calendarBytes, { status: 200 }) : fetch(input, init);
-    const report = await mirror({
-      trackers: [one.base],
-      out,
-      now,
-      anchor: { calendars: ['https://cal.test'] },
-      fetchImpl,
+// The mirror's files are named by hashes, `sha256:` and all, which a Windows file system does not list (NODE.md
+// section 2), so the cases over them are skipped there, as mirror.test.ts is.
+describe.skipIf(process.platform === 'win32')(
+  "a problem's room in the mirror (QX-25 section 5; NODE.md sections 5 and 6)",
+  () => {
+    it("keeps the room's chain under the hash its log begins at, a chain of the mirror's own that verifies, and says the room in the index", async () => {
+      const report = await mirror({ trackers: [one.base], out, now });
+      expect(report.refused).toEqual([]);
+      expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: 2, added: 2 }]);
+      const lines = linesOf(out, ROOM);
+      expect(verifyChain(lines, ROOM).ok).toBe(true);
+      expect(lines.map((l) => eventId(l.event))).toEqual([first, second]);
+      for (const l of lines) expect(l.received.map((w) => w.by)).toEqual(['http://t.test/', 'mirror']);
+      // A clone tells the room from the chain alone, as the door that took the lines tells it.
+      const told = roomLines(lines, (k) => k);
+      expect(told.map((l) => [l.n, l.text, l.to?.n ?? null])).toEqual([
+        [1, 'The report gives the date in its second section.', null],
+        [2, 'Its summary gives another date.', 1],
+      ]);
+      // A room nobody has spoken in is not taken: no file, and the index says none.
+      expect(existsSync(join(out, 'ledger', `${roomLog(Q)}.jsonl`))).toBe(false);
+      const index = indexOf(out);
+      expect(index.find((p) => p.hash === P)!.room).toEqual({ line: P, log: ROOM });
+      expect(index.find((p) => p.hash === Q)!.room).toBeNull();
     });
-    expect(report.anchors?.failed).toEqual([]);
-    expect(report.anchors?.stamped.map((a) => a.problem)).toContain(ROOM);
-    const head = linesOf(out, ROOM).at(-1)!;
-    expect(existsSync(join(out, 'anchors', ROOM, `${head.seq}.ots`))).toBe(true);
-  });
 
-  it("names a room by its source's name for the line, where the mirror holds the line part of the way", async () => {
-    // A mirror that first runs after the first version was replaced takes the second alone, and names the line by it;
-    // its source holds the whole line, and the room's log begins at the first version's name.
-    const late = mkdtempSync(join(tmpdir(), 'bitquilt-mirror-rooms-late-'));
-    const report = await mirror({ trackers: [one.base], out: late, now });
-    expect(report.refused).toEqual([]);
-    expect(existsSync(join(late, 'problems', `${P}.json`))).toBe(false);
-    expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: 4, added: 4 }]);
-    expect(verifyChain(linesOf(late, ROOM), ROOM).ok).toBe(true);
-    expect(indexOf(late).find((p) => p.hash === P2)!.room).toEqual({ line: P, log: ROOM });
-  });
-});
+    it('only grows: a second run adds nothing, and a line said since is the one line added', async () => {
+      expect((await mirror({ trackers: [one.base], out, now })).rooms).toEqual([
+        { line: P, log: ROOM, lines: 2, added: 0 },
+      ]);
+      const third = await said(one.base, A, P, 'Both dates are in the report, one for each edition.', { to: second });
+      const before = linesOf(out, ROOM);
+      expect((await mirror({ trackers: [one.base], out, now })).rooms).toEqual([
+        { line: P, log: ROOM, lines: 3, added: 1 },
+      ]);
+      const after = linesOf(out, ROOM);
+      expect(after.slice(0, 2)).toEqual(before);
+      expect(eventId(after[2]!.event)).toBe(third);
+      expect(verifyChain(after, ROOM).ok).toBe(true);
+    });
+
+    it('keeps the one room for every version of a line, asked for once a run', async () => {
+      await publish(one.base, next);
+      await said(one.base, B, P2, 'Said under the second version.');
+      let asked = 0;
+      const counting: typeof fetch = (input, init) => {
+        if (String(input).includes('/room/events')) asked += 1;
+        return fetch(input, init);
+      };
+      const report = await mirror({ trackers: [one.base], out, now, fetchImpl: counting });
+      expect(report.refused).toEqual([]);
+      expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: 4, added: 1 }]);
+      expect(asked).toBe(1);
+      const index = indexOf(out);
+      for (const version of [P, P2])
+        expect(index.find((p) => p.hash === version)!.room).toEqual({ line: P, log: ROOM });
+      expect(readdirSync(join(out, 'ledger')).filter((f) => f === `${roomLog(P2)}.jsonl`)).toEqual([]);
+    });
+
+    it("keeps a line the tracker's keeper took down among the rest, with the hide on the identity log beside it", async () => {
+      expect(
+        (await post(one.base, 'k/events', ev(M, 'hide', { id: second, why: 'not about the report' }))).status,
+      ).toBe(202);
+      const told = (await (await fetch(`${one.base}p/${P}/room`)).json()) as { lines: { text: string | null }[] };
+      expect(told.lines[1]!.text).toBeNull();
+      const report = await mirror({ trackers: [one.base], out, now });
+      expect(report.refused).toEqual([]);
+      const kept = linesOf(out, ROOM)[1]!;
+      expect(eventId(kept.event)).toBe(second);
+      expect((kept.event.body as { text: string }).text).toBe('Its summary gives another date.');
+      const identity = readFileSync(join(out, 'ledger', 'identity.jsonl'), 'utf8');
+      expect(identity).toContain('"type":"hide"');
+      expect(identity).toContain(second);
+    });
+
+    it("anchors a room's head with the other heads when asked", async () => {
+      const fetchImpl: typeof fetch = async (input, init) =>
+        String(input) === 'https://cal.test/digest' ? new Response(calendarBytes, { status: 200 }) : fetch(input, init);
+      const report = await mirror({
+        trackers: [one.base],
+        out,
+        now,
+        anchor: { calendars: ['https://cal.test'] },
+        fetchImpl,
+      });
+      expect(report.anchors?.failed).toEqual([]);
+      expect(report.anchors?.stamped.map((a) => a.problem)).toContain(ROOM);
+      const head = linesOf(out, ROOM).at(-1)!;
+      expect(existsSync(join(out, 'anchors', ROOM, `${head.seq}.ots`))).toBe(true);
+    });
+
+    it("names a room by its source's name for the line, where the mirror holds the line part of the way", async () => {
+      // A mirror that first runs after the first version was replaced takes the second alone, and names the line by it;
+      // its source holds the whole line, and the room's log begins at the first version's name.
+      const late = mkdtempSync(join(tmpdir(), 'bitquilt-mirror-rooms-late-'));
+      const report = await mirror({ trackers: [one.base], out: late, now });
+      expect(report.refused).toEqual([]);
+      expect(existsSync(join(late, 'problems', `${P}.json`))).toBe(false);
+      expect(report.rooms).toEqual([{ line: P, log: ROOM, lines: 4, added: 4 }]);
+      expect(verifyChain(linesOf(late, ROOM), ROOM).ok).toBe(true);
+      expect(indexOf(late).find((p) => p.hash === P2)!.room).toEqual({ line: P, log: ROOM });
+    });
+  },
+);
 
 describe("a room in a node's keep, and one that does not check (NODE.md section 5)", () => {
   it('keeps a room in a store by the same steps, under the hash its log begins at', async () => {
@@ -214,22 +220,25 @@ describe("a room in a node's keep, and one that does not check (NODE.md section 
     store.close();
   });
 
-  it('refuses a room whose chain does not verify from the log of the line its source names, and keeps none of it', async () => {
-    const fresh = mkdtempSync(join(tmpdir(), 'bitquilt-mirror-rooms-bad-'));
-    // The source names another line than its chain begins at.
-    const lying: typeof fetch = async (input, init) => {
-      const r = await fetch(input, init);
-      if (!/\/room\?limit=1$/.test(String(input))) return r;
-      const told = (await r.json()) as Record<string, unknown>;
-      return new Response(JSON.stringify({ ...told, line: Q }), { status: 200 });
-    };
-    const report = await mirror({ trackers: [one.base], out: fresh, now, fetchImpl: lying });
-    expect(report.rooms).toEqual([]);
-    expect(report.refused).toEqual([
-      expect.stringMatching(new RegExp(`^room of ${Q}: chain from .*/room/events does not verify: `)),
-    ]);
-    expect(existsSync(join(fresh, 'ledger', `${roomLog(Q)}.jsonl`))).toBe(false);
-    expect(existsSync(join(fresh, 'ledger', `${ROOM}.jsonl`))).toBe(false);
-    expect(indexOf(fresh).every((p) => p.room === null)).toBe(true);
-  });
+  it.skipIf(process.platform === 'win32')(
+    'refuses a room whose chain does not verify from the log of the line its source names, and keeps none of it',
+    async () => {
+      const fresh = mkdtempSync(join(tmpdir(), 'bitquilt-mirror-rooms-bad-'));
+      // The source names another line than its chain begins at.
+      const lying: typeof fetch = async (input, init) => {
+        const r = await fetch(input, init);
+        if (!/\/room\?limit=1$/.test(String(input))) return r;
+        const told = (await r.json()) as Record<string, unknown>;
+        return new Response(JSON.stringify({ ...told, line: Q }), { status: 200 });
+      };
+      const report = await mirror({ trackers: [one.base], out: fresh, now, fetchImpl: lying });
+      expect(report.rooms).toEqual([]);
+      expect(report.refused).toEqual([
+        expect.stringMatching(new RegExp(`^room of ${Q}: chain from .*/room/events does not verify: `)),
+      ]);
+      expect(existsSync(join(fresh, 'ledger', `${roomLog(Q)}.jsonl`))).toBe(false);
+      expect(existsSync(join(fresh, 'ledger', `${ROOM}.jsonl`))).toBe(false);
+      expect(indexOf(fresh).every((p) => p.room === null)).toBe(true);
+    },
+  );
 });
