@@ -102,8 +102,8 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise<void>((r) => one.server.close(() => r())));
 
-// The mirror's files are named by hashes, `sha256:` and all, which a Windows file system does not list (NODE.md
-// section 2), so the cases over them are skipped there, as mirror.test.ts is.
+// The mirror's files are named by hashes, `sha256:` and all, which a Windows file system does not list, as
+// NODE.md section 2 says of a name with a colon. So the cases over them are skipped there, as mirror.test.ts is.
 describe.skipIf(process.platform === 'win32')(
   "a problem's room in the mirror (QX-25 section 5; NODE.md sections 5 and 6)",
   () => {
