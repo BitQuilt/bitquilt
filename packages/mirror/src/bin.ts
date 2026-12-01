@@ -52,6 +52,7 @@ mirror({ trackers, out, anchor, chain, peers, ...(by ? { by } : {}) }).then((rep
   for (const p of report.problems)
     console.log(`${p.hash}: ${p.lines} lines, ${p.added} new${p.complete ? ', complete' : ''}`);
   console.log(`identity: ${report.identity.lines} lines, ${report.identity.added} new`);
+  for (const r of report.rooms) console.log(`room of ${r.line}: ${r.lines} lines, ${r.added} new`);
   for (const r of report.refused) console.log(`refused: ${r}`);
   for (const e of report.errors) console.log(`error: ${e}`);
   if (report.anchors) {

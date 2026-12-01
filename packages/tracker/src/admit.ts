@@ -522,7 +522,7 @@ export async function postEvent(cx: Reads, req: IncomingMessage, res: ServerResp
       : log.kind === 'identity'
         ? admitIdentityEvent(cx, event)
         : log.kind === 'room'
-          ? admitRoomEvent(cx, event, log.hash)
+          ? admitRoomEvent(cx, event, log.hash, true)
           : admitProblemEvent(cx, event, log.hash, personSeatIn([wrapper])),
   );
   if (store.hasEvent(chain, id)) throw new Refusal(409, 'already here');
@@ -549,10 +549,13 @@ function noteAppended(store: Store, log: Log, event: Event, at: string): void {
 
 /**
  * QX-21: what the peer pull reaches of a tracker. A peer's event is admitted as a post's is, with the layer built
- * afresh at now while it is (`exactly`); the coin log is not pulled.
+ * afresh at now while it is (`exactly`); the coin log is not pulled. A line of a peer's room (QX-25 section 5) is
+ * admitted through the room's own row, and not held to the room's hourly limit, which is a post's cost. `rooms` is
+ * the room of every line of versions held here, each with the versions of its line this door holds, since a peer is
+ * asked for a room by a version it holds.
  */
 export function pullDoorOf(cx: Reads): PullDoor {
-  const { store, url, now, fetchImpl, options, exactly } = cx;
+  const { store, url, now, fetchImpl, options, exactly, reduceProblem } = cx;
   return {
     store,
     url,
@@ -563,9 +566,23 @@ export function pullDoorOf(cx: Reads): PullDoor {
       exactly(() =>
         log.kind === 'identity'
           ? admitIdentityEvent(cx, event)
-          : admitProblemEvent(cx, event, (log as { hash: Hash }).hash, personSeat),
+          : log.kind === 'room'
+            ? admitRoomEvent(cx, event, log.hash, false)
+            : admitProblemEvent(cx, event, (log as { hash: Hash }).hash, personSeat),
       ),
     noteAppended: (log, event, at) => noteAppended(store, log, event, at),
+    rooms: () => {
+      const rooms = new Map<Hash, { line: Hash; log: Hash; versions: Hash[] }>();
+      for (const e of store.listEnvelopes()) {
+        const state = reduceProblem(e.hash);
+        if (!state) continue;
+        const { line, log } = roomHeld(e.hash, state.chain);
+        const room = rooms.get(log) ?? { line, log, versions: [] };
+        room.versions.push(e.hash);
+        rooms.set(log, room);
+      }
+      return [...rooms.values()];
+    },
   };
 }
 
@@ -679,10 +696,10 @@ async function admitProblemEvent(cx: Reads, event: Event, under: Hash, personSea
 
 /**
  * What the door asks of one type of event on a room's log, as a row of `roomDoor` names it: given the door's part of
- * the context, the event, the fold of the problem it is under and the log of that problem's room, it refuses by
- * throwing a Refusal.
+ * the context, the event, the fold of the problem it is under, the log of that problem's room, and whether the event
+ * was posted here or pulled from a peer's room, it refuses by throwing a Refusal.
  */
-type RoomCheck = (cx: Reads, event: Event, state: ReturnType<typeof reduce>, room: Hash) => void;
+type RoomCheck = (cx: Reads, event: Event, state: ReturnType<typeof reduce>, room: Hash, posted: boolean) => void;
 
 /**
  * The room's log's door by event type (QX-25): the one check each type is admitted through once it is under the
@@ -696,9 +713,10 @@ export const roomDoor: Readonly<Record<string, RoomCheck | null>> = {
 /**
  * A room's log (QX-25 section 2): a type its door takes, under the problem it names, held here and not taken down,
  * then that type's own check. The line is appended to the log of the room the problem's line has, "so every version
- * of a problem has the one room", and to no problem's log, so no fold reads it.
+ * of a problem has the one room", and to no problem's log, so no fold reads it. `posted` says the event was posted
+ * here, and not pulled from a peer's room (QX-21 section 2).
  */
-function admitRoomEvent(cx: Reads, event: Event, under: Hash): Admitted {
+function admitRoomEvent(cx: Reads, event: Event, under: Hash, posted: boolean): Admitted {
   const { hidden, reduceProblem } = cx;
   if (!Object.hasOwn(roomDoor, event.type))
     throw new Refusal(400, `a room's log takes ${Object.keys(roomDoor).join(', ')}`);
@@ -707,23 +725,25 @@ function admitRoomEvent(cx: Reads, event: Event, under: Hash): Admitted {
   const state = reduceProblem(under);
   if (!state) throw new Refusal(404, 'no such problem here');
   const { log } = roomHeld(under, state.chain);
-  roomDoor[event.type]?.(cx, event, state, log);
+  roomDoor[event.type]?.(cx, event, state, log, posted);
   return { chain: log };
 }
 
 /**
  * The door for a say (QX-25 section 1): a well-formed body, then the two things the door asks beyond the table, "A
  * `to` names a line the room already holds, and a `piece` is a piece of the version named", then the room's own
- * limit, "A key is also held to thirty lines an hour, over every room together."
+ * limit, "A key is also held to thirty lines an hour, over every room together." The limit is a post's. Of a peer's
+ * events QX-21 section 2 says: "The rate limits are not applied: they are the door's cost for a stranger's posts, and
+ * a peer's chain is already paid for."
  */
-function checkSayEvent(cx: Reads, event: Event, state: ReturnType<typeof reduce>, room: Hash): void {
+function checkSayEvent(cx: Reads, event: Event, state: ReturnType<typeof reduce>, room: Hash, posted: boolean): void {
   const sp = sayBodyProblems(event.body);
   if (sp.length) throw new Refusal(400, sp[0]!);
   if (event.piece !== undefined && !state.byHash.has(event.piece))
     throw new Refusal(400, 'names a piece this problem does not have');
   const to = event.body.to as Hash | undefined;
   if (to !== undefined && !cx.store.hasEvent(room, to)) throw new Refusal(400, 'body.to: a line this room holds');
-  limit(cx, `say:${event.key}`, SAY_PER_HOUR);
+  if (posted) limit(cx, `say:${event.key}`, SAY_PER_HOUR);
 }
 
 /**

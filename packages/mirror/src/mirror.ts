@@ -9,11 +9,13 @@
  * source's chain is verified whole, and every event the mirror lacks, by id, whose shape and signature hold, is
  * appended in the source's order with the source's wrappers kept and the mirror's added, so the mirror's chain is the
  * union of its sources' events and only grows; the coin log alone is copied whole, one sequence, and refused where it
- * did anything but grow:
+ * did anything but grow. A problem's room (QX-25) is kept the same way, from the source its problem was taken from,
+ * on a chain of its own under the hash the room's log begins at:
  *
  *   problems/<hash>.json   blobs/<hash>   ledger/<hash>.jsonl   ledger/identity.jsonl   ledger/coin.jsonl (QX-17)
- *   names/<owner>/<slug>   outputs/<hash>/output.json   outputs/<hash>/record.json (QX-20)   keys.json   index.json
- *   coin/balances.json   anchors/<problem>/<seq>.ots (QX-12, when asked)
+ *   ledger/<log>.jsonl (a room, QX-25)   names/<owner>/<slug>   outputs/<hash>/output.json
+ *   outputs/<hash>/record.json (QX-20)   keys.json   index.json   coin/balances.json
+ *   anchors/<problem>/<seq>.ots (QX-12, when asked)
  *
  * No `.head` file is written: the head is the ledger file's last line, stamped under `anchors/`. The mirror reads no
  * chain itself; the bin hands it one when the environment names it.
@@ -62,6 +64,7 @@ import {
   onlyAppends,
   problemHash,
   reduce,
+  roomLog,
   signedBy,
   verifyChain,
   withSlash,
@@ -161,6 +164,11 @@ export interface MirrorReport {
   kept: Hash[];
   identity: { lines: number; added: number };
   /**
+   * QX-25: each room taken this run, by the name of its line of versions and the hash its log begins at, with the
+   * lines held and how many this run added. A room nobody has spoken in is not taken.
+   */
+  rooms: { line: Hash; log: Hash; lines: number; added: number }[];
+  /**
    * QX-17: the coin log held, whether the tracker's balances reproduced here (null where its state could not be read
    * or did not say what they were folded over, and where they reproduce but the ledger has credits and no chain to
    * check them against), how many credits were checked against the chain, and, in that last case, why the balances
@@ -235,6 +243,17 @@ interface Context {
   /** What this keeper's own wrapper says. */
   by: string;
   /**
+   * QX-25: the room each problem's source named for it this run, by the problem's hash: the name of its line of
+   * versions and the hash its log begins at. A source that holds more of a line than this keeper names it by an older
+   * version, so the index says the room by the source's word where it gave one.
+   */
+  rooms: Map<Hash, { line: Hash; log: Hash }>;
+  /**
+   * Each room asked of a source this run, by the source and the line's name here, so a line is asked for once: the
+   * room taken, or null where the source told none or nobody has spoken in it.
+   */
+  roomsAsked: Map<string, { line: Hash; log: Hash } | null>;
+  /**
    * Each chain this run read and verified, by the address it was read at and as that place served it, for the coin's
    * check, which folds the home's chains as served and holds the heads its state names to these lines (`servedTo`);
    * null where the coin is not asked for.
@@ -249,10 +268,20 @@ function contextFor(options: KeepOptions): Context {
     out: options.out ?? null,
     fetchImpl: options.fetchImpl ?? fetch,
     now: options.now ?? (() => new Date().toISOString()),
-    report: { sources: [], problems: [], kept: [], identity: { lines: 0, added: 0 }, refused: [], errors: [] },
+    report: {
+      sources: [],
+      problems: [],
+      kept: [],
+      identity: { lines: 0, added: 0 },
+      rooms: [],
+      refused: [],
+      errors: [],
+    },
     index: new Map(),
     tried: new Set(),
     by: options.by ?? 'mirror',
+    rooms: new Map(),
+    roomsAsked: new Map(),
     served: options.coin === false ? null : new Map(),
   };
 }
@@ -516,6 +545,7 @@ async function takeProblem(ctx: Context, tracker: string, hash: Hash): Promise<v
   if (!ctx.store.envelopeOf(hash)) ctx.store.putEnvelope(hash, envelope, ctx.now());
   await takeReads(ctx, tracker, chain.lines, hash);
   ctx.index.set(hash, { envelope, tracker });
+  await takeRoom(ctx, tracker, hash);
   // Names and the output come from the events, not the tracker's word; both are the publication's, written where there
   // is one.
   if (ctx.out)
@@ -538,6 +568,52 @@ async function takeProblem(ctx: Context, tracker: string, hash: Hash): Promise<v
     ctx.report.errors.push(`${hash}: ${(err as Error).message}`);
   }
   ctx.report.problems.push({ hash, lines: chain.lines.length, added: chain.added, complete });
+}
+
+/**
+ * The name this keeper gives the line a version held here is of (READING.md section 2): the oldest version its chain
+ * along `prev` reaches among the envelopes held.
+ */
+function lineHere(ctx: Context, hash: Hash): Hash {
+  const seen = new Set<Hash>([hash]);
+  let line = hash;
+  for (;;) {
+    const prev = ctx.store.envelopeOf(line)?.problem.prev;
+    if (!prev || seen.has(prev) || !ctx.store.envelopeOf(prev)) return line;
+    seen.add(prev);
+    line = prev;
+  }
+}
+
+/**
+ * QX-25 section 5: the room of a problem's line, taken from the source the problem was taken from, as its chain is.
+ * The source says the line's name, since it may hold more of the line than this keeper and so name it by an older
+ * version, and the room's chain is verified whole from the log of that name, which QX-25 section 2 begins at "the
+ * hash of the text `quilt:room:` followed by the line's name". Every `say` the keeper lacks, by id, whose shape and
+ * signature hold, is appended to a chain of its own, with the source's wrappers kept and the keeper's added. A line a
+ * tracker's keeper took down is kept among the rest, as the tracker's own chain keeps it, and the hide is on the
+ * identity log beside it. A room is asked for once a run for each line, and one nobody has spoken in is not taken. A
+ * source that tells no room, a node or a door from before rooms, is passed over.
+ */
+async function takeRoom(ctx: Context, source: string, hash: Hash): Promise<void> {
+  const asked = `${source} ${lineHere(ctx, hash)}`;
+  const had = ctx.roomsAsked.get(asked);
+  if (had !== undefined) {
+    // Another version of the line was asked of this source this run: the room is the same one.
+    if (had) ctx.rooms.set(hash, had);
+    return;
+  }
+  ctx.roomsAsked.set(asked, null);
+  const told = (await getJson(ctx, `${source}p/${hash}/room?limit=1`)) as { line?: unknown; head?: unknown } | null;
+  if (!told || !isHash(told.line) || !told.head) return;
+  const line = told.line;
+  const log = roomLog(line);
+  const room = await takeChain(ctx, `${source}p/${hash}/room/events`, log, log, `room of ${line}`);
+  if (!room) return;
+  ctx.roomsAsked.set(asked, { line, log });
+  ctx.rooms.set(hash, { line, log });
+  if (!ctx.report.rooms.some((r) => r.log === log))
+    ctx.report.rooms.push({ line, log, lines: room.lines.length, added: room.added });
 }
 
 /**
@@ -1020,7 +1096,20 @@ function writeKeys(ctx: Context, at: string): void {
 }
 
 /**
- * index.json: every problem taken, with its title, slug, owner, the tracker it came from and the hides on it (QX-6).
+ * The room kept for a problem (QX-25): the one its source named this run, else the one of its line as this keeper
+ * names it, where lines of it are held; null where no room is kept for it.
+ */
+function roomKept(ctx: Context, hash: Hash): { line: Hash; log: Hash } | null {
+  const named = ctx.rooms.get(hash);
+  if (named) return named;
+  const line = lineHere(ctx, hash);
+  const log = roomLog(line);
+  return ctx.store.lines(log).length ? { line, log } : null;
+}
+
+/**
+ * index.json: every problem taken, with its title, slug, owner, the tracker it came from, the hides on it (QX-6) and
+ * the room kept for it (QX-25), by its line's name and the hash its log begins at, under which its chain is kept.
  */
 function writeIndex(ctx: Context, at: string): void {
   const hiddenBy = hiddenFromIdentity(ctx.store.lines(IDENTITY_LOG));
@@ -1031,13 +1120,14 @@ function writeIndex(ctx: Context, at: string): void {
     owner: envelope.problem.owner,
     tracker,
     hidden: hiddenBy.get(hash) ?? [],
+    room: roomKept(ctx, hash),
   }));
   writeFileSync(join(ctx.out!, 'index.json'), JSON.stringify({ quilt: 1, mirrored: at, problems }, null, 2) + '\n');
 }
 
 /**
- * QX-12: the head of every chain held here (each problem's, the identity log's and the coin log's), stamped outside the
- * ledger when asked; a head already stamped is kept.
+ * QX-12: the head of every chain held here (each problem's, the identity log's, the coin log's and each room's taken
+ * this run, under the hash its log begins at), stamped outside the ledger when asked; a head already stamped is kept.
  */
 async function anchorAll(ctx: Context, anchor: true | { calendars?: string[] }): Promise<void> {
   const heads: ChainHead[] = [];
@@ -1048,6 +1138,7 @@ async function anchorAll(ctx: Context, anchor: true | { calendars?: string[] }):
       heads.push({ problem, seq: last.seq, hash: last.hash });
   };
   for (const p of ctx.report.problems) headOf(p.hash, p.hash);
+  for (const r of ctx.report.rooms) headOf(r.log, r.log);
   headOf(IDENTITY_LOG, 'identity');
   headOf(COIN_LOG, 'coin');
   ctx.report.anchors = await anchorHeads({

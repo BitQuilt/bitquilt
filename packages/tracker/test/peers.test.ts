@@ -446,6 +446,7 @@ describe('the pull through the door it is handed (peers.ts)', () => {
         return { chain: IDENTITY_LOG, word: { seen: true } };
       },
       noteAppended: (log, event, at) => noted.push(`${log.kind} ${event.type} ${at}`),
+      rooms: () => [],
     };
     const [report] = await pullPeers(door);
     expect(admitted).toEqual(['identity name false', 'identity hide false', 'identity name false']);
