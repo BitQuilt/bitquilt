@@ -106,7 +106,11 @@ jobs:
           echo "$API_KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
           xcrun notarytool store-credentials quilt --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$API_KEY_ID" --issuer "$API_ISSUER"
           rm -f "$RUNNER_TEMP/AuthKey.p8"
+      # notarize.sh gives each of its two submissions ten minutes and three tries, so it ends within an hour and a
+      # quarter whatever Apple answers. The limit here is for a wait that script does not bound, so no job stands six
+      # hours at one, the limit a job has where none is set.
       - name: Build, sign, notarize and staple
+        timeout-minutes: 80
         env:
           QUILT_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
           QUILT_NOTARY_PROFILE: quilt
@@ -117,9 +121,12 @@ jobs:
         with:
           name: quilt-mac-app
           path: dist/Quilt.dmg
+  # The release of a tag, made where every executable and the bundle were built and the Mac app's job succeeded, or was
+  # skipped because signing is off. Where that job failed, was stopped or ran out of time no release is made, so none
+  # stands as the latest without the disk image the site's download names; the job is run again, and this one after it.
   release:
     needs: [build, bundle, mac-app]
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && needs.bundle.result == 'success' && needs.mac-app.result != 'failure' }}
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && needs.bundle.result == 'success' && (needs.mac-app.result == 'success' || needs.mac-app.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
