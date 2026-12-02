@@ -150,7 +150,7 @@ button.sq[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 
 .line .nick::after { content: ">"; opacity: 0.6; }
 .line .meta { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-2); margin-top: 3px; }
 .line.mine .said { border-left: 2px solid var(--act); padding-left: 8px; }
-.quiet { margin: 4px 0 0; color: var(--ink-2); font-size: 0.92rem; padding-left: calc(3rem + 10px); }
+.hush { margin: 4px 0 0; color: var(--ink-2); font-size: 0.92rem; padding-left: calc(3rem + 10px); }
 .v-walnut { color: var(--walnut); } .v-woad { color: var(--woad); } .v-weld { color: var(--weld); } .v-logwood { color: var(--logwood); }
 .v-slate { color: var(--ink-2); } .v-ink { color: var(--ink); }
 .saybar { border-top: 1px solid var(--rule); padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; background: var(--bg); }
@@ -246,7 +246,7 @@ footer.foot .source input { font-family: var(--mono); font-size: 0.78rem; backgr
   .topic, .log { padding-inline: 12px; }
   .log { overflow: visible; }
   .line { grid-template-columns: 2.8rem minmax(0, 1fr); gap: 0 8px; }
-  .quiet { padding-left: calc(2.8rem + 8px); }
+  .hush { padding-left: calc(2.8rem + 8px); }
   .saybar { grid-template-columns: minmax(0, 1fr); border-radius: 0 0 12px 12px; }
   .saybar select { max-width: none; }
   .saybar .acts > * { flex: 1; padding-block: 11px; }

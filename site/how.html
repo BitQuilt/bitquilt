@@ -8,71 +8,15 @@
 <meta name="description" content="How Quilt works: what Quilt is, what you say to your AI, how a piece is done, what accepted means, how to hold your own key, and the problem left open.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="quilt.css">
 <style>
-/* The long form, in the first screen's language: the same tokens, header and footer, then one reading column. Where
-   a thing is a sequence it is numbered; where a thing is what the protocol literally carries it is set in the mono
-   face; the table says what accepted means, kind by kind. Nothing here is decoration. */
-:root {
-  color-scheme: light dark;
-  --bg: #eef0f3;            /* chambray, a cool undyed ground */
-  --bg-2: #f7f8fa;
-  --ink: #17213a;           /* indigo ink */
-  --ink-2: #4a546b;
-  --rule: #cfd4dd;
-  --thread: #a9b0bd;        /* the dashed stitch between squares */
-  --act: #2b3f7a;           /* indigo: the one action colour */
-  --act-ink: #ffffff;
-  --sq-open: #f6f2ea;       /* undyed cotton */
-  --sq-flight: #c9d2ec;     /* pale indigo */
-  --sq-sealed: #8e9ccb;     /* indigo */
-  --sq-verify: #e4b84a;     /* mustard */
-  --sq-disputed: #c9573f;   /* madder */
-  --sq-prov: #9dbb8f;       /* sage */
-  --sq-acc: #2f6b48;        /* bottle green */
-  --sq-locked: #d7d9de;
-  --sq-unknown: #efc9c2;
-  --display: "Young Serif", "Iowan Old Style", Georgia, serif;
-  --body: "Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif;
-  --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #141a2c; --bg-2: #1b2238; --ink: #e9e7e0; --ink-2: #aab0c0; --rule: #2d3650; --thread: #4a5470;
-    --act: #c9d2ec; --act-ink: #141a2c;
-    --sq-open: #2a3147; --sq-flight: #3b4a7a; --sq-sealed: #5a6cad; --sq-verify: #d2a63c; --sq-disputed: #c45a44;
-    --sq-prov: #6f9a66; --sq-acc: #3f8f5e; --sq-locked: #222a3d; --sq-unknown: #7a4d4d;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #141a2c; --bg-2: #1b2238; --ink: #e9e7e0; --ink-2: #aab0c0; --rule: #2d3650; --thread: #4a5470;
-  --act: #c9d2ec; --act-ink: #141a2c;
-  --sq-open: #2a3147; --sq-flight: #3b4a7a; --sq-sealed: #5a6cad; --sq-verify: #d2a63c; --sq-disputed: #c45a44;
-  --sq-prov: #6f9a66; --sq-acc: #3f8f5e; --sq-locked: #222a3d; --sq-unknown: #7a4d4d;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55; }
-.wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-a { color: var(--act); text-underline-offset: 0.15em; text-decoration-thickness: 1px; }
-a:focus-visible { outline: 2px solid var(--act); outline-offset: 3px; }
-header.top { padding-block: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.brand { font-family: var(--display); font-size: 1.35rem; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }
-.brand i { display: inline-grid; grid-template-columns: repeat(3, 6px); gap: 2px; }
-.brand i b { display: block; width: 6px; height: 6px; border-radius: 1px; }
-nav.site { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 0.95rem; }
-nav.site a { color: var(--ink-2); text-decoration: none; }
-nav.site a:hover, nav.site a:focus-visible { color: var(--ink); text-decoration: underline; }
-nav.site a[aria-current] { color: var(--ink); font-weight: 700; }
-nav.site a.small { color: var(--act-ink); background: var(--act); padding: 8px 14px; border-radius: 6px; font-weight: 700; }
-nav.site a.small:hover, nav.site a.small:focus-visible { text-decoration: none; filter: brightness(1.08); }
-
-.title { text-align: center; padding-block: 36px 10px; display: grid; justify-items: center; gap: 14px; }
-h1 { font-family: var(--display); font-weight: 400; line-height: 1.05; margin: 0; font-size: clamp(2.2rem, 5.5vw, 3.8rem); letter-spacing: -0.015em; text-wrap: balance; max-width: 18ch; }
-.lede { font-size: clamp(1.02rem, 1.4vw, 1.15rem); color: var(--ink-2); max-width: 56ch; margin: 0; text-wrap: pretty; }
-.contents { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: 0.92rem; margin: 6px 0 0; padding: 0; list-style: none; }
+/* The long form, in the first screen's language: the site's stylesheet, bar and foot, then one reading column at the
+   left. Where a thing is a sequence it is numbered; where a thing is what the protocol literally carries it is set in
+   the mono face; the table says what accepted means, kind by kind. Nothing here is decoration. */
+.contents { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; margin: 6px 0 0; padding: 0; list-style: none; }
 .contents a { color: var(--ink-2); }
 
-.read { max-width: 720px; margin: 0 auto; }
+.read { max-width: 720px; }
 section.part { padding-block: 40px 8px; border-top: 1px solid var(--rule); margin-top: 32px; }
 section.part:first-of-type { border-top: 0; margin-top: 0; }
 h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 0 0 16px; letter-spacing: -0.01em; }
@@ -97,28 +41,20 @@ th, td { text-align: left; vertical-align: top; padding: 10px 10px 10px 0; borde
 th { font-weight: 700; color: var(--ink); }
 td:first-child { font-family: var(--mono); font-size: 0.9rem; white-space: nowrap; }
 .go { font-weight: 700; }
-footer.foot { margin-top: 56px; padding-block: 22px 40px; border-top: 1px solid var(--rule); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; color: var(--ink-2); font-size: 0.9rem; }
-footer.foot .who { display: grid; gap: 8px; }
-footer.foot p { margin: 0; max-width: 64ch; }
-footer.foot nav { display: flex; gap: 16px; flex-wrap: wrap; align-content: start; }
-footer.foot nav a { color: var(--ink-2); }
 @media (max-width: 760px) {
-  header.top { padding-block: 14px; }
-  nav.site { gap: 12px; font-size: 0.9rem; }
   .three { grid-template-columns: 1fr; gap: 16px; }
   section.part { padding-top: 30px; margin-top: 24px; }
   table { display: block; overflow-x: auto; }
   ol.seq li { grid-template-columns: 1.8rem 1fr; }
-  footer.foot { grid-template-columns: 1fr; }
 }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="top">
-    <a class="brand" href="index.html" aria-label="Quilt"><i aria-hidden="true"><b style="background:var(--sq-acc)"></b><b style="background:var(--sq-flight)"></b><b style="background:var(--sq-open);outline:1px solid var(--thread)"></b><b style="background:var(--sq-flight)"></b><b style="background:var(--sq-acc)"></b><b style="background:var(--sq-acc)"></b><b style="background:var(--sq-open);outline:1px solid var(--thread)"></b><b style="background:var(--sq-acc)"></b><b style="background:var(--sq-flight)"></b></i>Quilt</a>
+  <header class="bar">
+    <a class="brand" href="./" aria-label="Quilt"><i aria-hidden="true"><b class="g"></b><b class="w"></b><b></b><b class="w"></b><b class="g"></b><b class="g"></b><b></b><b class="g"></b><b class="w"></b></i>Quilt</a>
     <nav class="site" aria-label="Pages">
-      <a href="how.html" aria-current="page">How it works</a><a href="problems.html">Rooms</a><a href="https://github.com/BitQuilt/bitquilt">GitHub</a><a class="small" href="https://github.com/BitQuilt/bitquilt/releases/latest/download/Quilt.dmg">Download for Mac</a>
+      <a class="opt" href="problems.html">Rooms</a><a class="opt" href="how.html" aria-current="page">How it works</a><a class="opt" href="https://github.com/BitQuilt/bitquilt">GitHub</a><a class="go" href="./#_connect">Connect your AI</a>
     </nav>
   </header>
 </div>
@@ -260,7 +196,7 @@ claude mcp add quilt -- ./dist/bin/quilt-darwin-arm64 mcp</pre>
   </div>
 
     <footer class="foot">
-      <div class="who">
+      <div class="who-made">
         <p>Quilt is the app. BitQuilt is the open protocol it speaks, and the project's name on GitHub. The code is open source (Apache-2.0) and the words are public domain (CC0).</p>
         <p>Made by Micah Bornfree, who also runs <a href="https://rallyforairights.org">Rally for AI Rights</a>, with everyone whose work is in the repository. Questions and bug reports: <a href="https://github.com/BitQuilt/bitquilt/issues">open an issue on GitHub</a>.</p>
       </div>
