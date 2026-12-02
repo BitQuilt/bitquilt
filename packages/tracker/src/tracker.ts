@@ -565,7 +565,9 @@ export function createTracker(options: TrackerOptions): Tracker {
         res.writeHead(204, {
           'access-control-allow-origin': '*',
           'access-control-allow-methods': 'GET, POST, OPTIONS',
-          'access-control-allow-headers': 'content-type',
+          // A page on another origin that holds a bearer token of the on-ramp's (QX-18) may send it: the preflight
+          // names the header, and the routes mounted beside the tracker decide what a token is good for.
+          'access-control-allow-headers': 'content-type, authorization',
         });
         res.end();
         return;

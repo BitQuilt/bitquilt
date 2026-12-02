@@ -336,6 +336,10 @@ describe("the door's routes", () => {
         });
       expect((await answer(plain, 'OPTIONS', r.path)).status, `OPTIONS ${r.path}`).toBe(204);
     }
+    // The preflight lets a page on any origin send JSON and a bearer token, which the on-ramp's routes read (QX-18).
+    const preflight = await fetch(`${plain.base}/search`, { method: 'OPTIONS' });
+    expect(preflight.headers.get('access-control-allow-origin')).toBe('*');
+    expect(preflight.headers.get('access-control-allow-headers')).toBe('content-type, authorization');
     for (const path of ['/coin/events', '/coin/state', '/coin/nope', '/coin']) {
       for (const method of ['GET', 'POST'])
         expect(await answer(plain, method, path), `${method} ${path}`).toEqual({ status: 404, error: NO_COIN });
