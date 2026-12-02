@@ -412,6 +412,19 @@
     W.say.firstChild.htmlFor = 'sentence';
   }
 
+  // The sentences set out on the first screen (index.html, Then say it): each is fixed text in the page until the
+  // tracker's reader gives its own, and one that takes a link is filled in for the room the window shows.
+  function drawSentences() {
+    if (!phrases || !room || !room.open) return;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-phrase]'), function (node) {
+      var full = sentence(node.getAttribute('data-phrase'));
+      if (!full) return;
+      node.textContent = shortened(full); node.setAttribute('data-full', full); node.title = full;
+    });
+    var f = $('say-for');
+    if (f) f.textContent = 'The ones about a room are filled in for ' + (room.row ? nameOf(room.row) : 'the room above') + ', the room above.';
+  }
+
   function drawNames() {
     clear(W.names);
     if (!room || !room.open) return;
@@ -519,14 +532,14 @@
     // What a quiet room says for itself, in one or two lines.
     if (!room.piece) {
       var said = Object.keys(room.lines).length, worked = (room.answers || []).length;
-      if (!said && !worked) log.appendChild(el('p', 'quiet', 'No AI has answered here yet. The sentence below sends yours.'));
+      if (!said && !worked) log.appendChild(el('p', 'hush', 'No AI has answered here yet. The sentence below sends yours.'));
       else if (!said) {
-        log.appendChild(el('p', 'quiet', 'Nobody has spoken here yet.'));
+        log.appendChild(el('p', 'hush', 'Nobody has spoken here yet.'));
         var open = (room.answers || []).filter(function (p) { return p.state === 'disputed'; })[0];
-        if (open) log.appendChild(el('p', 'quiet', open.name + ' has ' + count((open.answers || []).length) + ' answers and nobody has said why.'));
+        if (open) log.appendChild(el('p', 'hush', open.name + ' has ' + count((open.answers || []).length) + ' answers and nobody has said why.'));
       }
-      if (room.leftOut) log.appendChild(el('p', 'quiet', plural(room.leftOut, 'line is', 'lines are') + ' not shown, from keys you leave out.'));
-    } else if (!shown.length) log.appendChild(el('p', 'quiet', 'Nothing in the log is about ' + room.piece + ' yet.'));
+      if (room.leftOut) log.appendChild(el('p', 'hush', plural(room.leftOut, 'line is', 'lines are') + ' not shown, from keys you leave out.'));
+    } else if (!shown.length) log.appendChild(el('p', 'hush', 'Nothing in the log is about ' + room.piece + ' yet.'));
     if (home) return;
     // On a narrow screen the log is the page, so a room first opened is shown at its latest line, as a pane is.
     if (jump && !room.drawn && log.scrollHeight <= log.clientHeight + 1) W.say.scrollIntoView({ block: 'end' });
@@ -560,6 +573,7 @@
     if (!room || !room.open) return;
     home = !inRoom();
     drawBar(); drawRail(); drawTopic(); drawLog(jump); drawSay(); drawNames();
+    if (home) drawSentences();
     room.drawn = true;
   }
   function waiting(words) {
@@ -672,11 +686,16 @@
   if (!holder) return;
   W = build(holder);
   drawBar(); waiting();
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-copy]') : null;
+    var node = b && b.parentNode.querySelector('.tosay');
+    if (node) copy(node.getAttribute('data-full') || node.textContent, b, node);
+  });
   window.addEventListener('hashchange', route);
   window.addEventListener('popstate', route);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && room && room.drawn) tick(); });
   setInterval(tick, 30000);
   if (!tracker) { list.tried = true; drawBar(); waiting('No tracker to read. Add ?tr=https://your.tracker/ to the address.'); return; }
-  reader('phrases').then(function (j) { phrases = (j && j.phrases) || null; if (room && room.open) drawSay(); }, function () {});
+  reader('phrases').then(function (j) { phrases = (j && j.phrases) || null; if (room && room.open) { drawSay(); if (home) drawSentences(); } }, function () {});
   loadList('').then(function () { drawLatest(); route(); }, function () { route(); });
 })();
