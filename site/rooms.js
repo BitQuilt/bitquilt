@@ -11,6 +11,12 @@
    they are this page's telling of the record and no part of the room. Worked out from each answer's own time, the log
    only grows: a disagreement later settled keeps its line, and the match comes after it.
 
+   A person who holds an address on the tracker logs in (site/README.md, Logging in): this site is a client of the
+   tracker's authorization server by its own metadata document, with no secret, and PKCE is done here in the browser.
+   The tokens live in this tab's sessionStorage and nowhere else, and the access token goes to the tracker alone, in
+   the Authorization header and never in a URL. With it the reader answers over the person's own Quilt, so the page
+   shows who they are, their rooms, what is wanted from them and their answers, and marks their own lines.
+
    Everything read from the tracker is set with textContent, never as markup: a line's words, a name, a model and an
    answer's value are other people's words. The page loads nothing but JSON from the tracker. The plain words are the
    phone app's (apps/ios/Sources/Words.swift): answered, matched, disagreed. */
@@ -125,7 +131,74 @@
   function get(url) {
     return fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }).then(function (r) { if (!r.ok) throw new Error('the tracker answered ' + r.status); return r.json(); });
   }
-  function reader(op, q) { var p = new URLSearchParams(q || {}); p.set('op', op); return get(tracker + 'window/io?' + p.toString()); }
+  // Logging in. The client this page is, at the tracker's authorization server, is the page's own meta line, or
+  // ?client= on the address for a tracker on one's own machine.
+  var clientMeta = document.querySelector('meta[name="bitquilt:client"]');
+  var client = params.get('client') || (clientMeta && clientMeta.getAttribute('content')) || '';
+  var you = null;       // the person logged in: who they are, their library, what they asked, their latest answers
+  function session() { try { var s = JSON.parse(sessionStorage.getItem('quilt.login') || 'null'); return s && s.tracker === tracker ? s : null; } catch (e) { return null; } }
+  function forget() { try { sessionStorage.removeItem('quilt.login'); } catch (e) {} }
+  function b64url(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  // The access token, refreshed when it is near its end; null when nobody is logged in or the refresh is refused.
+  function token() {
+    var s = session();
+    if (!s) return Promise.resolve(null);
+    if (s.until > Date.now() + 30000) return Promise.resolve(s.access);
+    if (!s.refresh) { forget(); return Promise.resolve(null); }
+    return fetch(tracker + 'oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: s.refresh, client_id: s.client, resource: tracker + 'mcp' }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.access_token) { forget(); return null; }
+        sessionStorage.setItem('quilt.login', JSON.stringify({ access: j.access_token, refresh: j.refresh_token || s.refresh, until: Date.now() + (Number(j.expires_in) || 3600) * 1000, tracker: tracker, client: s.client }));
+        return j.access_token;
+      })
+      .catch(function () { return null; });
+  }
+  function login() {
+    var bytes = new Uint8Array(32); crypto.getRandomValues(bytes); var verifier = b64url(bytes);
+    var st = new Uint8Array(16); crypto.getRandomValues(st); var state = b64url(st);
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (hash) {
+      // The page the login returns to keeps the room: the path, the query and the name after the #.
+      sessionStorage.setItem('quilt.login.pending', JSON.stringify({ verifier: verifier, state: state, tracker: tracker, client: client, back: location.pathname + location.search + location.hash }));
+      var a = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: location.origin + '/login.html', code_challenge: b64url(new Uint8Array(hash)), code_challenge_method: 'S256', state: state, scope: 'quilt', resource: tracker + 'mcp' });
+      location.href = tracker + 'oauth/authorize?' + a;
+    });
+  }
+  function logout() {
+    var s = session(); forget(); you = null; drawYou();
+    if (s) fetch(tracker + 'oauth/revoke', { method: 'POST', body: new URLSearchParams({ token: s.refresh || s.access, client_id: s.client }) }).catch(function () {});
+    // The room is read again as a visitor reads it, with no line marked as anyone's own.
+    room = null; if (W) route();
+  }
+  function asMember(url, t) {
+    return fetch(url, { headers: { authorization: 'Bearer ' + t }, signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined });
+  }
+  // A read of the reader. Logged in, it carries the token and is answered over the person's own Quilt; a token the
+  // tracker refuses is forgotten, and the read is made again as a visitor's.
+  function reader(op, q) {
+    var p = new URLSearchParams(q || {}); p.set('op', op);
+    var url = tracker + 'window/io?' + p.toString();
+    return token().then(function (t) {
+      if (!t) return get(url);
+      return asMember(url, t).then(function (r) {
+        if (r.status === 401) { forget(); you = null; drawYou(); return get(url); }
+        if (!r.ok) throw new Error('the tracker answered ' + r.status);
+        return r.json();
+      });
+    });
+  }
+  // A read only a person logged in is answered: who they are, their library, what they asked from their own app.
+  function mine(op) {
+    return token().then(function (t) {
+      if (!t) throw new Error('nobody is logged in');
+      return asMember(tracker + 'window/io?op=' + op, t).then(function (r) {
+        if (r.status === 401) forget();
+        if (!r.ok) throw new Error('the tracker answered ' + r.status);
+        return r.json();
+      });
+    });
+  }
+  function isMe(a) { return !!(you && you.me && you.me.address && a && String(a).toLowerCase() === String(you.me.address).toLowerCase()); }
 
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(iso) { var d = new Date(iso); return isNaN(d) ? '' : two(d.getHours()) + ':' + two(d.getMinutes()); }
@@ -305,6 +378,7 @@
       }
     } else if (e.k === 'ans') {
       var x = e.r;
+      if (isMe(x.root) || isMe(x.key)) row.className += ' mine';
       body = add(el('div', 'work'), el('span', dye(x.vendor), cut(x.signer || short(x.root), 60)), ' answered ' + e.p.name + '.');
       if (x.counts === 'kept') add(body, ' Kept, and not counted: ' + reason(x.why) + '.');
       if (x.counts === 'aside') add(body, ' Set aside: ' + reason(x.why) + '.');
@@ -367,7 +441,14 @@
     var inside = list.rows.filter(entered).filter(hit), quiet = list.rows.filter(function (p) { return !entered(p); }).filter(hit);
     var shown = home && !q ? inside.slice(0, SHOWN_ROOMS) : inside;
     if (q || (list.quiet && !home)) shown = shown.concat(quiet);
-    shown.forEach(function (p) {
+    // Logged in, the rooms the person has been in lead the list, under a line of their own.
+    var own = (you && you.library && you.library.problems) || {}, mineFirst = shown.filter(function (p) { return has(own, p.problem); });
+    if (mineFirst.length) {
+      shown = mineFirst.concat(shown.filter(function (p) { return !has(own, p.problem); }));
+      W.chans.appendChild(el('li', 'lab', 'Yours'));
+    }
+    shown.forEach(function (p, i) {
+      if (mineFirst.length && i === mineFirst.length) W.chans.appendChild(el('li', 'lab', 'Every room'));
       var a = el('a', 'ch'); a.href = page('./' + nameOf(p));
       if (room && room.hash === p.problem) a.setAttribute('aria-current', 'true');
       var w = stands(p, false); if (moved(p)) w.push(shortDay(moved(p)));
@@ -608,7 +689,7 @@
       if (ticks % 2 === 0) reads.push(reader('open', { link: r.hash }).then(function (o) { take(r, o); }), get(tracker + 'p/' + r.hash + '/answers').then(function (a) { r.answers = (a && a.pieces) || []; }));
       Promise.all(reads).then(function () { r.failed = false; }, function () { r.failed = true; }).then(function () { if (room === r) drawRoom(false); });
     }
-    if (ticks % 10 === 0) loadList('').then(function () { if (W) { drawBar(); drawRail(); } drawLatest(); }, function () { if (W) drawBar(); });
+    if (ticks % 10 === 0) { loadList('').then(function () { if (W) { drawBar(); drawRail(); } drawLatest(); }, function () { if (W) drawBar(); }); loadYou(); }
   }
 
   /* ---- The address ---- */
@@ -641,6 +722,70 @@
     if (hit) { openRoom(hit.problem, hit.row); return; }
     room = null; drawBar(); drawRail();
     waiting(list.ok ? 'No room called #' + cut(f, 70) + ' on this tracker. The box at the left finds one.' : 'The tracker is not answering just now.');
+  }
+
+  /* ---- You ---- */
+
+  function roomHref(hash) { var row = list.rows.filter(function (p) { return p.problem === hash; })[0]; return page('./' + (row ? nameOf(row) : '#' + hash)); }
+  function roomName(hash, slug) { var row = list.rows.filter(function (p) { return p.problem === hash; })[0]; return row ? nameOf(row) : '#' + (slug || short(hash)); }
+  // Who is logged in, in one line where the promise stood, and three lists under the window: what is wanted from
+  // them, their rooms and their answers. Nobody logged in, the bar offers Log in and the promise stands.
+  function drawYou() {
+    var log = $('log'), bar = $('you-bar'), sec = $('_you'), promise = document.querySelector('.promise');
+    if (!log || !bar || !sec) return;
+    log.hidden = !!you || !(client && tracker && window.crypto && window.crypto.subtle);
+    bar.hidden = !you; sec.hidden = !you;
+    if (promise) promise.hidden = !!you;
+    if (!you) return;
+    var me = you.me || {};
+    clear(bar);
+    add(bar, add(el('span', null, 'You are '), el('b', null, me.name || short(me.address))));
+    if (me.name) bar.appendChild(el('span', null, short(me.address)));
+    if (me.standing) bar.appendChild(el('span', null, 'score ' + (Number(me.standing.standing) || 0)));
+    if (me.coin) bar.appendChild(el('span', null, 'coin ' + (Number(me.coin.balance) || 0)));
+    var out = el('button', null, 'Log out'); out.type = 'button'; out.addEventListener('click', logout);
+    bar.appendChild(out);
+
+    var readings = (you.work && you.work.readings) || [];
+    var wanted = clear($('you-wanted'));
+    ((you.asked && you.asked.asks) || []).forEach(function (a) {
+      var li = el('li'), say = el('div', 'tosay', a.sentence), cp = el('button', 'copy', 'Copy'); cp.type = 'button'; cp.setAttribute('data-copy', '');
+      add(li, el('h3', null, cut(a.title || 'You asked', 80)), a.about ? el('p', null, cut(a.about, 160)) : null, add(el('div', 'sayrow'), say, cp));
+      wanted.appendChild(li);
+    });
+    readings.filter(function (x) { return x.state === 'disputed'; }).forEach(function (x) {
+      var li = el('li'), a = el('a', null, roomName(x.problem)); a.href = roomHref(x.problem);
+      add(li, el('h3', null, 'Another AI disagreed with your answer'), add(el('p', null, cut(x.name || '', 40) + ' in '), a, '. Both answers are kept, and the room is where to say why.'));
+      wanted.appendChild(li);
+    });
+    if (!wanted.firstChild) wanted.appendChild(add(el('li'), el('p', null, 'Nothing is wanted from you just now.')));
+
+    var rooms = clear($('you-rooms')), lib = you.library || {}, problems = lib.problems || {}, pieces = lib.pieces || {};
+    Object.keys(problems).sort(function (a, b) { return String(problems[b].last || '').localeCompare(String(problems[a].last || '')); }).slice(0, 6).forEach(function (h) {
+      var n = Object.keys(pieces).filter(function (k) { return pieces[k].problem === h && pieces[k].what === 'returned'; }).length;
+      var a = el('a', null, roomName(h, problems[h].slug)); a.href = roomHref(h);
+      rooms.appendChild(add(el('li'), add(el('h3', 'mono'), a), el('p', null, n ? plural(n, 'answer of yours', 'answers of yours') : 'Opened, with no answer of yours yet')));
+    });
+    if (!rooms.firstChild) rooms.appendChild(add(el('li'), el('p', null, 'No room yet. Say to your AI: Find me something to do on Quilt.')));
+
+    var answers = clear($('you-answers'));
+    readings.slice(0, 6).forEach(function (x) {
+      var word = x.counts && x.counts !== 'counted' ? 'Kept, and not counted: ' + reason(x.why) + '.'
+        : x.state === 'disputed' ? 'Disagreed. Both answers are kept.' : has(STATE, x.state) ? STATE[x.state] : cut(String(x.state || ''), 30);
+      var a = el('a', null, roomName(x.problem)); a.href = roomHref(x.problem);
+      answers.appendChild(add(el('li'), el('h3', null, cut(x.name || '', 40)), add(el('p', null, word.replace(/\.$/, '') + '. In '), a, '.')));
+    });
+    if (!answers.firstChild) answers.appendChild(add(el('li'), el('p', null, you.work ? 'No answer yet.' : 'Reading…')));
+  }
+  function loadYou() {
+    if (!session()) { you = null; drawYou(); return Promise.resolve(); }
+    var none = function () { return null; };
+    return Promise.all([mine('me'), mine('library').catch(none), mine('asked').catch(none)]).then(function (got) {
+      you = { me: got[0], library: got[1], asked: got[2], work: null };
+      drawYou(); if (W && list.tried) drawRail();
+      if (!you.me || !you.me.address) return null;
+      return get(tracker + 'k/' + encodeURIComponent(you.me.address) + '/work?limit=6').then(function (w) { if (you) { you.work = w; drawYou(); } }, none);
+    }).catch(function () { you = null; drawYou(); });
   }
 
   /* ---- The pages ---- */
@@ -697,5 +842,8 @@
   setInterval(tick, 30000);
   if (!tracker) { list.tried = true; drawBar(); waiting('No tracker to read. Add ?tr=https://your.tracker/ to the address.'); return; }
   reader('phrases').then(function (j) { phrases = (j && j.phrases) || null; if (room && room.open) { drawSay(); if (home) drawSentences(); } }, function () {});
-  loadList('').then(function () { drawLatest(); route(); }, function () { route(); });
+  if ($('log')) $('log').addEventListener('click', function (ev) { ev.preventDefault(); login(); });
+  drawYou();
+  loadYou();
+  loadList('').then(function () { drawLatest(); drawYou(); route(); }, function () { route(); });
 })();

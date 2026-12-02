@@ -102,15 +102,26 @@ describe('the directory window', () => {
     }
   });
 
-  it('answers the site, which frames no card and asks the reader only for ops it answers with no key', () => {
-    // bitquilt.org draws each problem's room itself (site/README.md): its script asks the reader for a room, a map and
-    // the sentences, and nothing a reader with no person behind it would refuse.
+  it('answers the site, which frames no card: a visitor asks only for ops answered with no key, a person logged in for their own', () => {
+    // bitquilt.org draws each problem's room itself (site/README.md). For a visitor its script asks the reader for a
+    // room, a map and the sentences, and nothing a reader with no person behind it would refuse. For a person logged in
+    // it asks, with their token, who they are, their library and what they asked: ops the reader has and a visitor is
+    // refused.
     expect(readFileSync(join(root, 'site', 'index.html'), 'utf8')).not.toContain('<iframe');
     const script = readFileSync(join(root, 'site', 'rooms.js'), 'utf8');
     expect(script).toContain("tracker + 'window/io?'");
     const asked = new Set([...script.matchAll(/reader\('([a-z]+)'/g)].map((m) => m[1]));
     expect(asked).toEqual(new Set(['open', 'room', 'phrases']));
     for (const op of asked) expect(WINDOW_READ_OPS).toContain(op);
+    const own = new Set([...script.matchAll(/mine\('([a-z]+)'/g)].map((m) => m[1]));
+    expect(own).toEqual(new Set(['me', 'library', 'asked']));
+    for (const op of own) {
+      expect(WINDOW_OPS).toContain(op);
+      expect(WINDOW_READ_OPS).not.toContain(op);
+    }
+    // The token goes to the tracker in a header, never in an address.
+    expect(script).toContain("authorization: 'Bearer ' + t");
+    expect(script).not.toMatch(/token=|[?&]token\b/);
   });
 
   it('names the card on the tools that show it and on no other, hides the reader from the model, and describes in every word', async () => {

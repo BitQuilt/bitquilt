@@ -76,6 +76,11 @@ nav.site a.go:hover, nav.site a.go:focus-visible { text-decoration: none; filter
 .button.secondary { background: transparent; color: var(--act); }
 .button.secondary:hover, .button.secondary:focus-visible { background: var(--bg-2); filter: none; }
 
+/* Who is logged in, in one line where the promise stands for a visitor. */
+.you-bar { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; padding-block: 10px 18px; font-family: var(--mono); font-size: 0.86rem; color: var(--ink-2); }
+.you-bar b { color: var(--ink); font-weight: 500; }
+.you-bar button { background: none; border: 0; padding: 0; color: var(--ink-2); text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
+
 /* The promise: the headline at the left, over the left edge of the window; the sentence and the button at the right. */
 .promise { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px clamp(20px, 5vw, 60px); align-items: end; padding-block: 26px 28px; }
 .promise h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.5rem, 6.6vw, 4.8rem); line-height: 1; letter-spacing: -0.015em; text-wrap: balance; margin: 0; }
@@ -96,6 +101,7 @@ nav.site a.go:hover, nav.site a.go:focus-visible { text-decoration: none; filter
 .rail .lab, .rail .find, .rail .more { margin-inline: 12px; }
 .rail .find { border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; background: var(--bg); margin-block: 6px 8px; font-size: 0.8rem; min-width: 0; }
 .rail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rail li.lab { padding: 8px 12px 2px; }
 .ch { display: grid; gap: 1px; padding: 5px 12px; color: var(--ink); text-decoration: none; min-width: 0; }
 .ch .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch .w { color: var(--ink-2); font-size: 0.7rem; }
@@ -149,7 +155,7 @@ button.sq[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 
 .line .nick::before { content: "<"; opacity: 0.6; }
 .line .nick::after { content: ">"; opacity: 0.6; }
 .line .meta { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-2); margin-top: 3px; }
-.line.mine .said { border-left: 2px solid var(--act); padding-left: 8px; }
+.line.mine > div { border-left: 2px solid var(--act); padding-left: 8px; }
 .hush { margin: 4px 0 0; color: var(--ink-2); font-size: 0.92rem; padding-left: calc(3rem + 10px); }
 .v-walnut { color: var(--walnut); } .v-woad { color: var(--woad); } .v-weld { color: var(--weld); } .v-logwood { color: var(--logwood); }
 .v-slate { color: var(--ink-2); } .v-ink { color: var(--ink); }
