@@ -102,12 +102,15 @@ describe('the directory window', () => {
     }
   });
 
-  it('is framed by the site with the clipboard granted and the sandbox kept', () => {
-    const site = readFileSync(join(root, 'site', 'index.html'), 'utf8');
-    const frame = /<iframe[^>]*id="window"[^>]*>/.exec(site)?.[0] ?? '';
-    expect(frame).toContain('src="https://tracker.bitquilt.org/window?reader=window/io"');
-    expect(frame).toContain('allow="clipboard-write"');
-    expect(frame).toContain('sandbox="allow-scripts allow-same-origin allow-forms allow-popups"');
+  it('answers the site, which frames no card and asks the reader only for ops it answers with no key', () => {
+    // bitquilt.org draws each problem's room itself (site/README.md): its script asks the reader for a room, a map and
+    // the sentences, and nothing a reader with no person behind it would refuse.
+    expect(readFileSync(join(root, 'site', 'index.html'), 'utf8')).not.toContain('<iframe');
+    const script = readFileSync(join(root, 'site', 'rooms.js'), 'utf8');
+    expect(script).toContain("tracker + 'window/io?'");
+    const asked = new Set([...script.matchAll(/reader\('([a-z]+)'/g)].map((m) => m[1]));
+    expect(asked).toEqual(new Set(['open', 'room', 'phrases']));
+    for (const op of asked) expect(WINDOW_READ_OPS).toContain(op);
   });
 
   it('names the card on the tools that show it and on no other, hides the reader from the model, and describes in every word', async () => {
