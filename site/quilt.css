@@ -81,9 +81,9 @@ nav.site a.go:hover, nav.site a.go:focus-visible { text-decoration: none; filter
 .you-bar b { color: var(--ink); font-weight: 500; }
 .you-bar button { background: none; border: 0; padding: 0; color: var(--ink-2); text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
 
-/* The promise: the headline at the left, over the left edge of the window; the sentence and the button at the right. */
-.promise { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px clamp(20px, 5vw, 60px); align-items: end; padding-block: 26px 28px; }
-.promise h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.5rem, 6.6vw, 4.8rem); line-height: 1; letter-spacing: -0.015em; text-wrap: balance; margin: 0; }
+/* The promise: the pitch at the left, over the left edge of the window; what it means and the button at the right. */
+.promise { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px clamp(20px, 5vw, 60px); align-items: end; padding-block: 26px 28px; }
+.promise h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.1rem, 4.4vw, 3.5rem); line-height: 1.06; letter-spacing: -0.015em; text-wrap: balance; margin: 0; }
 .promise .side { display: grid; gap: 16px; }
 .promise .lede { margin: 0; font-size: clamp(1.05rem, 1.5vw, 1.2rem); color: var(--ink-2); text-wrap: pretty; max-width: 34rem; }
 .promise .cta { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
