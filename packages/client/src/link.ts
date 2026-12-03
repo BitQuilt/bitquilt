@@ -1,6 +1,9 @@
 /**
  * The link (CORE.md section 8): `quilt:sha256:<hex>?dn=&tr=&mr=`, `quilt:<owner>/<slug>?tr=`, or a tracker's own
- * `https://<tracker>/p/sha256:<hex>`. A bare hash is a link with no hints.
+ * `https://<tracker>/p/sha256:<hex>`. A bare hash is a link with no hints. Beside the link, a client takes a room's
+ * name as bitquilt.org writes it (QX-25 section 5): `#<slug>`, or `#<slug>~` and the first eight hex characters of the
+ * hash where two problems share a slug, alone or after the # of a page's address. A name is no part of the wire: the
+ * resolver finds the problem it names by asking the trackers' search.
  */
 import { type Hash, isAddress, isHash, withSlash } from '@bitquilt/core';
 
@@ -13,13 +16,31 @@ export interface Link {
   owner?: string;
   slug?: string;
   name?: string;
+  /** A room's name: the problem's slug, and the first eight hex characters of its hash where one was given. */
+  room?: RoomName;
   trackers: string[];
   mirrors: string[];
+}
+
+/** A room's name: a problem's slug, by the envelope's rule, and the start of its hash where a tilde gives it. */
+export interface RoomName {
+  slug: string;
+  prefix: string | null;
+}
+
+const ROOM_NAME = /^#([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)(?:~([0-9a-f]{8}))?$/;
+
+/** The room a name names, or null where the text is not a room's name. */
+export function roomName(text: string): RoomName | null {
+  const m = ROOM_NAME.exec(text.trim());
+  return m ? { slug: m[1]!, prefix: m[2] ?? null } : null;
 }
 
 export function parseLink(input: string): Link {
   const s = input.trim();
   if (isHash(s)) return { hash: s, trackers: [], mirrors: [] };
+  const room = roomName(s);
+  if (room) return { room, trackers: [], mirrors: [] };
   if (s.startsWith('quilt:')) {
     const rest = s.slice('quilt:'.length);
     const q = rest.indexOf('?');
@@ -43,6 +64,10 @@ export function parseLink(input: string): Link {
     if (m) return { hash: m[1] as Hash, trackers: [withSlash(u.origin + '/')], mirrors: [] };
     const n = /^\/n\/(0x[0-9a-fA-F]{40})\/([a-z0-9-]{1,64})$/.exec(u.pathname);
     if (n) return { owner: n[1]!, slug: n[2]!, trackers: [withSlash(u.origin + '/')], mirrors: [] };
+    // A page that shows a room at its name after the #, as bitquilt.org does; the trackers it names with ?tr= are
+    // asked first, and its own host is no tracker.
+    const named = roomName(decodeURIComponent(u.hash));
+    if (named) return { room: named, trackers: u.searchParams.getAll('tr').map(withSlash), mirrors: [] };
   }
   throw new Error('not a quilt link');
 }

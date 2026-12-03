@@ -37,7 +37,7 @@ export interface PhraseSpec {
 
 /** What each argument is, in the words the chat shows when it asks for one. */
 export const ARG_WORDS: Record<PhraseArg, string> = {
-  link: 'The problem, as a quilt link or a sha256 hash',
+  link: "The problem, as a quilt link, a sha256 hash or a room's name such as #its-slug",
   words: 'The words to search for',
   path: 'The path of the pattern file on this machine',
   amount: 'How many units of coin',

@@ -31,7 +31,7 @@ import { findOnRelays } from './relay.js';
 import { type Config, ensureHome } from './config.js';
 import { type Chains, FileChains, type Held } from './chains.js';
 import { type Library, LibraryFile } from './library.js';
-import type { Link } from './link.js';
+import type { Link, RoomName } from './link.js';
 
 export type { Held } from './chains.js';
 
@@ -242,6 +242,35 @@ export class Resolver {
       if (j?.hash) return j.hash;
     }
     return null;
+  }
+
+  /**
+   * QX-25 section 5: the problem a room's name names, asked of every tracker this resolver knows by its search, each
+   * problem once, so the same problem at two doors is one. A name is a slug, and two owners may publish one slug: the
+   * name holds where exactly one problem answers to it, and the first eight characters of a hash after a tilde pick
+   * one. Where none answers, or several, it says so, each of the several by the name that picks it and the address
+   * that published it.
+   */
+  async resolveRoom(room: RoomName, link: Link): Promise<Hash> {
+    const found = new Map<Hash, string>();
+    for (const p of this.places(link)) {
+      if (p.kind !== 'tracker') continue;
+      const j = (await this.getJson(`${p.url}search?q=${encodeURIComponent(room.slug)}`)) as {
+        problems?: { problem?: unknown; slug?: unknown; owner?: unknown }[];
+      } | null;
+      for (const row of j?.problems ?? [])
+        if (
+          row.slug === room.slug &&
+          isHash(row.problem) &&
+          (room.prefix === null || row.problem.slice(7, 15) === room.prefix)
+        )
+          found.set(row.problem, typeof row.owner === 'string' ? row.owner : '');
+    }
+    const asked = `#${room.slug}${room.prefix ? `~${room.prefix}` : ''}`;
+    if (found.size === 1) return [...found.keys()][0]!;
+    if (found.size === 0) throw new Error(`no problem on the trackers this client knows is named ${asked}`);
+    const each = [...found].map(([h, owner]) => `#${room.slug}~${h.slice(7, 15)}, published by ${owner}`);
+    throw new Error(`${asked} names ${found.size} problems: ${each.join('; ')}`);
   }
 
   async envelope(hash: Hash, link: Link): Promise<{ envelope: Envelope; from: string | null } | null> {
@@ -463,6 +492,7 @@ export class Resolver {
   async resolve(link: Link): Promise<Resolved | null> {
     let hash = link.hash ?? null;
     if (!hash && link.owner && link.slug) hash = await this.resolveName(link.owner, link.slug, link);
+    if (!hash && link.room) hash = await this.resolveRoom(link.room, link);
     if (!hash) return null;
     const envelopes: Envelope[] = [];
     const blobs = new Map<Hash, Uint8Array>();
