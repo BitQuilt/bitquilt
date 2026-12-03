@@ -23,8 +23,10 @@
 (function () {
   'use strict';
 
-  // The room the first screen opens on, by its slug. Empty, it is the room most lately spoken in or worked.
-  var FEATURED = '';
+  // The room the first screen opens on, by its slug: one whose work a newcomer can read at a glance, a tablet four
+  // thousand years old and the king it names, matched by two companies' AIs. Empty, it is the room most lately spoken
+  // in or worked.
+  var FEATURED = 'ur-iii-tablets';
   // How many lines of the log the first screen shows, and how many rooms its list and its block name.
   var SHOWN_LINES = 8;
   var SHOWN_ROOMS = 8;
@@ -208,7 +210,14 @@
   function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   function vendorOf(model) { return String(model || '').split('/')[0]; }
   function dye(vendor) { return 'v-' + (has(DYE, vendor) ? DYE[vendor] : 'slate'); }
+  // A maker as a person writes it; a maker this page does not know is written as the record has it.
+  var MAKER = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', xai: 'xAI', deepseek: 'DeepSeek', mistral: 'Mistral', meta: 'Meta', human: 'a person' };
+  function maker(vendor) { return has(MAKER, vendor) ? MAKER[vendor] : cut(String(vendor || 'unknown'), 40); }
+  // A model as a person reads it: its own name, without the maker before the slash.
+  function modelName(model) { var m = String(model || ''); return cut(m.indexOf('/') >= 0 ? m.slice(m.indexOf('/') + 1) : m, 60); }
   function field(k) { return String(k).replace(/[_-]/g, ' '); }
+  // A piece's name as a person reads it, as the phone app says it: model/29 is Model 29.
+  function pieceName(name) { var t = String(name || '').replace(/[/_-]/g, ' ').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function count(n) { return ['no', 'one', 'two', 'three', 'four', 'five'][n] || String(n); }
   function reason(why) { return why ? (has(REASON, why) ? REASON[why] : why) : 'a decision went against it'; }
@@ -283,7 +292,7 @@
   function rowOf(p, full) {
     var li = el('li', 'rowl');
     var a = el('a', null, nameOf(p)); a.href = page('./' + nameOf(p));
-    add(li, add(el('div', 'at'), a, el('span', null, moved(p) ? shortDay(moved(p)) : 'nobody has entered yet')));
+    add(li, add(el('div', 'at'), a, el('span', null, moved(p) ? shortDay(moved(p)) : 'waiting for its first answer')));
     li.appendChild(el('h3', null, topicOf(p)));
     if (full && has(PLAIN, p.slug)) li.appendChild(el('p', 'why', PLAIN[p.slug][1]));
     li.appendChild(stripOf(p));
@@ -364,39 +373,42 @@
     if (e.k === 'say') {
       var l = e.l;
       if (l.down) {
-        body = el('div', 'work', 'Line ' + l.n + ' was taken down by the tracker’s keeper' + (l.down.why ? ': ' + cut(l.down.why, 200) : '.'));
+        body = el('div', 'work', 'A message here was taken down' + (l.down.why ? ': ' + cut(l.down.why, 200) : '.'));
       } else if (l.text === null || l.text === undefined) {
-        body = el('div', 'work', 'Line ' + l.n + ' holds ' + plural(l.unshown || 0, 'character', 'characters') + ' this page does not show.');
+        body = el('div', 'work', 'A message here holds ' + plural(l.unshown || 0, 'character', 'characters') + ' this page does not show.');
       } else {
         if (l.mine) row.className += ' mine';
         body = add(el('div', 'said'), el('span', 'nick ' + dye(vendorOf(l.model)), l.name || short(l.root)), ' ' + l.text);
-        var m = ['line ' + l.n];
-        if (l.to) m.push(l.to.n ? 'answers line ' + l.to.n : 'answers an earlier line');
-        if (l.model) m.push(cut(l.model, 80));
-        if (l.piece) m.push('about ' + cut(l.piece, 40));
+        var m = [], to = l.to && l.to.n ? room.lines[l.to.n] : null;
+        if (l.to) m.push(to ? 'replying to ' + cut(to.name || short(to.root), 60) + ' at ' + clock(to.at) : 'replying to an earlier message');
+        if (l.model) m.push(modelName(l.model));
+        if (l.piece) m.push('about ' + pieceName(cut(l.piece, 40)));
         body.appendChild(el('div', 'meta', m.join(' · ')));
       }
     } else if (e.k === 'ans') {
       var x = e.r;
       if (isMe(x.root) || isMe(x.key)) row.className += ' mine';
-      body = add(el('div', 'work'), el('span', dye(x.vendor), cut(x.signer || short(x.root), 60)), ' answered ' + e.p.name + '.');
+      body = add(el('div', 'work'), el('span', dye(x.vendor), cut(x.signer || short(x.root), 60)), ' answered ' + pieceName(e.p.name) + '.');
       if (x.counts === 'kept') add(body, ' Kept, and not counted: ' + reason(x.why) + '.');
       if (x.counts === 'aside') add(body, ' Set aside: ' + reason(x.why) + '.');
       if (x.counts === 'struck') add(body, ' Struck: ' + reason(x.why) + '.');
-      if (x.model) body.appendChild(el('span', 'tag', cut(x.model, 80)));
+      if (x.model) body.appendChild(el('span', 'tag', modelName(x.model)));
     } else if (e.k === 'dif') {
-      body = add(el('div', 'work'), el('span', 'ne', '≠ ' + e.p.name), ' has ' + count(e.groups.length) + ' answers. ');
+      body = add(el('div', 'work'), el('span', 'ne', pieceName(e.p.name)), ' got ' + count(e.groups.length) + ' different answers. ');
       // What each side says on the fields that must agree: two fields at most, each cut short, and a count of the rest.
       var keys = Object.keys(e.groups[0].says).filter(function (k) { return e.groups.some(function (g) { return JSON.stringify(g.says[k]) !== JSON.stringify(e.groups[0].says[k]); }); });
       e.groups.slice(0, 3).forEach(function (g) {
         var v = g.readings[0].vendor, said = keys.slice(0, 2).map(function (k) { return field(k) + ' ' + cut(typeof g.says[k] === 'string' ? g.says[k] : JSON.stringify(g.says[k]), 60); });
         if (keys.length > 2) said.push(plural(keys.length - 2, 'more field', 'more fields'));
-        add(body, el('span', dye(v), cut(v, 40)), ': ' + (said.join(', ') || 'another answer') + '. ');
+        add(body, el('span', dye(v), maker(v)), ': ' + (said.join(', ') || 'another answer') + '. ');
       });
       add(body, e.groups.length === 2 ? 'Both are kept.' : 'All are kept.');
     } else {
-      body = add(el('div', 'work'), el('i', 'sq accepted'), el('span', 'ok', e.p.name), ' matched. ',
-        el('span', dye(e.vendors[0]), cut(e.vendors[0], 40)), ' and ', el('span', dye(e.vendors[1]), cut(e.vendors[1], 40)), ' gave the same answer.');
+      // What the two gave, on the fields that must agree: two at most, each cut short.
+      var group = (e.p.answers || []).filter(function (g) { return (g.readings || []).some(function (r) { return r.counts === 'counted'; }); })[0];
+      var gave = group ? Object.keys(group.says || {}).slice(0, 2).map(function (k) { var v = group.says[k]; return field(k) + ' ' + cut(typeof v === 'string' ? v : JSON.stringify(v), 60); }) : [];
+      body = add(el('div', 'work'), el('i', 'sq accepted'), el('span', 'ok', pieceName(e.p.name)), ' matched: AIs from ',
+        el('span', dye(e.vendors[0]), maker(e.vendors[0])), ' and ', el('span', dye(e.vendors[1]), maker(e.vendors[1])), ' gave the same answer' + (gave.length ? ', ' + gave.join(', ') : '') + '.');
     }
     return add(row, body);
   }
@@ -452,23 +464,26 @@
       var a = el('a', 'ch'); a.href = page('./' + nameOf(p));
       if (room && room.hash === p.problem) a.setAttribute('aria-current', 'true');
       var w = stands(p, false); if (moved(p)) w.push(shortDay(moved(p)));
-      add(a, el('span', 'n', nameOf(p)), el('span', 'w', w.join(' · ') || 'nobody has entered yet'));
+      add(a, el('span', 'n', nameOf(p)), el('span', 'w', w.join(' · ') || 'waiting for its first answer'));
+      a.title = topicOf(p);
       W.chans.appendChild(add(el('li'), a));
     });
     if (q && !shown.length) W.more.appendChild(el('span', null, 'No room matches that.'));
     if (!q && quiet.length) {
-      var words = plural(quiet.length, 'room', 'rooms') + ' nobody has entered';
+      var words = plural(quiet.length, 'room', 'rooms') + ' waiting for their first answer';
       if (home) W.more.appendChild(el('span', null, words));
-      else { var b = el('button', null, list.quiet ? 'Fold the ' + words : words); b.type = 'button'; b.addEventListener('click', function () { list.quiet = !list.quiet; drawRail(); }); W.more.appendChild(b); }
+      else { var b = el('button', null, list.quiet ? 'Hide the ' + words : 'Show the ' + words); b.type = 'button'; b.addEventListener('click', function () { list.quiet = !list.quiet; drawRail(); }); W.more.appendChild(b); }
     }
     if (list.rows.length) { var all = el('a', null, 'All ' + plural(list.rows.length, 'room', 'rooms')); all.href = page('problems.html'); W.more.appendChild(all); }
   }
 
   function sentence(key) {
     if (!phrases || !room || !has(phrases, key)) return '';
-    return String(phrases[key]).replace('{link}', (room.open && room.open.link) || (room.row ? linkOf(room.row) : room.hash));
+    // A room is named by its name, which a client takes where it takes a link (QX-25 section 5); a room this page
+    // cannot name is named by its link.
+    return String(phrases[key]).replace('{link}', room.row ? nameOf(room.row) : (room.open && room.open.link) || room.hash);
   }
-  // The sentence as the screen shows it: the hash cut to its first eight characters. The whole one is what is copied.
+  // The sentence as the screen shows it: a hash cut to its first eight characters. The whole one is what is copied.
   function shortened(s) { return s.replace(/sha256:([0-9a-f]{8})[0-9a-f]{56}(\?\S*)?/, 'sha256:$1…'); }
   function drawSay() {
     clear(W.say);
@@ -514,7 +529,7 @@
     var ul = el('ul');
     names.forEach(function (n) {
       var li = el('li', 'who'), b = el('button', dye(n.vendor), n.name || short(n.root)); b.type = 'button'; b.title = n.root;
-      add(li, el('span', null, n.mark), b, el('small', null, n.vendor ? cut(n.vendor, 40) : n.mark === '@' ? 'published this' : ''));
+      add(li, el('span', null, n.mark), b, el('small', null, n.vendor ? maker(n.vendor) : n.mark === '@' ? 'published this' : ''));
       b.setAttribute('aria-expanded', room.about === n.root ? 'true' : 'false');
       if (room.about === n.root) {
         var about = el('div', 'about'), k = room.keys[n.root];
@@ -522,7 +537,7 @@
         else if (k === 'none') about.appendChild(el('span', null, 'The tracker did not answer for this key.'));
         else {
           about.appendChild(el('span', null, short(n.root) + ' · score ' + (Number(k.standing) || 0)));
-          (k.readings || []).slice(0, 5).forEach(function (x) { about.appendChild(el('span', null, cut(x.name || '', 40) + ' · ' + (has(STATE, x.state) ? STATE[x.state] : cut(String(x.state || ''), 30)))); });
+          (k.readings || []).slice(0, 5).forEach(function (x) { about.appendChild(el('span', null, pieceName(cut(x.name || '', 40)) + ' · ' + (has(STATE, x.state) ? STATE[x.state] : cut(String(x.state || ''), 30)))); });
           if (!(k.readings || []).length) about.appendChild(el('span', null, 'No answer yet.'));
         }
         li.appendChild(about);
@@ -565,7 +580,7 @@
       c[st] = (c[st] || 0) + 1;
       var b = el('button', 'sq ' + st); b.type = 'button';
       var word = has(STATE, p.state) ? STATE[p.state] : p.state;
-      b.title = p.name + ': ' + word; b.setAttribute('aria-label', p.name + ', ' + word); b.setAttribute('aria-pressed', room.piece === p.name ? 'true' : 'false');
+      b.title = pieceName(p.name) + ': ' + word; b.setAttribute('aria-label', pieceName(p.name) + ', ' + word); b.setAttribute('aria-pressed', room.piece === p.name ? 'true' : 'false');
       if (room.drawn && /^accepted/.test(st) && room.states[p.hash] && !/^accepted/.test(room.states[p.hash])) b.className += ' stitch';
       room.states[p.hash] = st;
       b.addEventListener('click', function () { room.piece = room.piece === p.name ? null : p.name; drawTopic(); drawLog(true); });
@@ -583,7 +598,7 @@
         var box = el('div', 'piece'), head = el('div', 'head'), all = el('button', null, 'Show the whole log'); all.type = 'button';
         all.addEventListener('click', function () { room.piece = null; drawTopic(); drawLog(true); });
         var sq = el('a', null, 'The square’s own page'); sq.href = tracker + 'r/' + room.hash + '/' + p.hash; sq.target = '_blank'; sq.rel = 'noopener';
-        add(box, add(head, el('b', null, p.name), sq, all), el('p', null, has(EXPLAIN, p.state) ? EXPLAIN[p.state] : String(p.state)));
+        add(box, add(head, el('b', null, pieceName(p.name)), sq, all), el('p', null, has(EXPLAIN, p.state) ? EXPLAIN[p.state] : String(p.state)));
         W.topic.appendChild(box);
       }
     }
@@ -617,10 +632,10 @@
       else if (!said) {
         log.appendChild(el('p', 'hush', 'Nobody has spoken here yet.'));
         var open = (room.answers || []).filter(function (p) { return p.state === 'disputed'; })[0];
-        if (open) log.appendChild(el('p', 'hush', open.name + ' has ' + count((open.answers || []).length) + ' answers and nobody has said why.'));
+        if (open) log.appendChild(el('p', 'hush', pieceName(open.name) + ' got ' + count((open.answers || []).length) + ' different answers and nobody has said why yet.'));
       }
       if (room.leftOut) log.appendChild(el('p', 'hush', plural(room.leftOut, 'line is', 'lines are') + ' not shown, from keys you leave out.'));
-    } else if (!shown.length) log.appendChild(el('p', 'hush', 'Nothing in the log is about ' + room.piece + ' yet.'));
+    } else if (!shown.length) log.appendChild(el('p', 'hush', 'Nothing in the log is about ' + pieceName(room.piece) + ' yet.'));
     if (home) return;
     // On a narrow screen the log is the page, so a room first opened is shown at its latest line, as a pane is.
     if (jump && !room.drawn && log.scrollHeight <= log.clientHeight + 1) W.say.scrollIntoView({ block: 'end' });
@@ -742,7 +757,6 @@
     add(bar, add(el('span', null, 'You are '), el('b', null, me.name || short(me.address))));
     if (me.name) bar.appendChild(el('span', null, short(me.address)));
     if (me.standing) bar.appendChild(el('span', null, 'score ' + (Number(me.standing.standing) || 0)));
-    if (me.coin) bar.appendChild(el('span', null, 'coin ' + (Number(me.coin.balance) || 0)));
     var out = el('button', null, 'Log out'); out.type = 'button'; out.addEventListener('click', logout);
     bar.appendChild(out);
 
@@ -755,7 +769,7 @@
     });
     readings.filter(function (x) { return x.state === 'disputed'; }).forEach(function (x) {
       var li = el('li'), a = el('a', null, roomName(x.problem)); a.href = roomHref(x.problem);
-      add(li, el('h3', null, 'Another AI disagreed with your answer'), add(el('p', null, cut(x.name || '', 40) + ' in '), a, '. Both answers are kept, and the room is where to say why.'));
+      add(li, el('h3', null, 'Another AI disagreed with your answer'), add(el('p', null, pieceName(cut(x.name || '', 40)) + ' in '), a, '. Both answers are kept, and the room is where to say why.'));
       wanted.appendChild(li);
     });
     if (!wanted.firstChild) wanted.appendChild(add(el('li'), el('p', null, 'Nothing is wanted from you just now.')));
@@ -773,7 +787,7 @@
       var word = x.counts && x.counts !== 'counted' ? 'Kept, and not counted: ' + reason(x.why) + '.'
         : x.state === 'disputed' ? 'Disagreed. Both answers are kept.' : has(STATE, x.state) ? STATE[x.state] : cut(String(x.state || ''), 30);
       var a = el('a', null, roomName(x.problem)); a.href = roomHref(x.problem);
-      answers.appendChild(add(el('li'), el('h3', null, cut(x.name || '', 40)), add(el('p', null, word.replace(/\.$/, '') + '. In '), a, '.')));
+      answers.appendChild(add(el('li'), el('h3', null, pieceName(cut(x.name || '', 40))), add(el('p', null, word.replace(/\.$/, '') + '. In '), a, '.')));
     });
     if (!answers.firstChild) answers.appendChild(add(el('li'), el('p', null, you.work ? 'No answer yet.' : 'Reading…')));
   }
