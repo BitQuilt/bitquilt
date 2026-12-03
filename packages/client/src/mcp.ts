@@ -159,7 +159,11 @@ export function createMcpServer(run: ToolRunner, options: McpServerOptions = {})
         "Opens a problem from a quilt link, a tracker address or a bare hash: the owner's title and statement of when it is done as their quoted words, the map of pieces with their states, the verifier kinds and how strongly each earns a square, and the link to pass on.",
         "Where the chat shows MCP apps, the window comes up beside the result on the problem's map.",
       ].join(' '),
-      inputSchema: { link: z.string().describe("A quilt: link, a tracker's /p/<hash> address, or a sha256: hash") },
+      inputSchema: {
+        link: z
+          .string()
+          .describe("A quilt: link, a tracker's /p/<hash> address, a sha256: hash, or a room's name such as #its-slug"),
+      },
       outputSchema: toolOutput,
     },
     call('quilt_open'),
@@ -278,7 +282,10 @@ export function createMcpServer(run: ToolRunner, options: McpServerOptions = {})
         'The piece hash and the problem hash come back as handles for quilt_return.',
       ].join(' '),
       inputSchema: {
-        problem: z.string().optional().describe('The problem, as a link or a hash; left out, something to do'),
+        problem: z
+          .string()
+          .optional()
+          .describe("The problem, as a link, a hash or a room's name such as #its-slug; left out, something to do"),
       },
       outputSchema: toolOutput,
     },
@@ -341,7 +348,9 @@ export function createMcpServer(run: ToolRunner, options: McpServerOptions = {})
         'Under Answers by key (QX-24) is every answer on the record by who gave it: each piece that has a reading, a piece read once among them, and each answer quoted with the address, name and model of every key that gave it, how many keys and vendors stand behind it, and why a reading counts for nothing where it does; the answers stand in the order they were received and none is ranked, and the readings of a key this client leaves out (quilt_leave_out) are not told, with the count of them said.',
         "Where pieces were proposed beside the problem (QX-22), each is listed with its name, its proposer's reason and brief quoted with the proposer named, whether the proposer has work standing on the problem, and whether a version took it or a fork pursues it.",
       ].join(' '),
-      inputSchema: { problem: z.string().describe('The problem, as a link or a hash') },
+      inputSchema: {
+        problem: z.string().describe("The problem, as a link, a hash or a room's name such as #its-slug"),
+      },
       outputSchema: toolOutput,
     },
     call('quilt_read'),
@@ -493,7 +502,7 @@ export function createMcpServer(run: ToolRunner, options: McpServerOptions = {})
         "A piece with faults is refused with every fault at once, in the checker's words. Returns the hash the piece has in any version that takes it.",
       ].join(' '),
       inputSchema: {
-        problem: z.string().describe('The problem, as a link or a hash'),
+        problem: z.string().describe("The problem, as a link, a hash or a room's name such as #its-slug"),
         name: z.string().describe('The name the piece would have: lower-case letters, digits and hyphens, at most 64'),
         piece: z
           .record(z.string(), z.unknown())
@@ -516,7 +525,7 @@ export function createMcpServer(run: ToolRunner, options: McpServerOptions = {})
         "The lines of a key this client leaves out (quilt_leave_out) are not told, with the count of them said, and a line the tracker's keeper took down is told without its text.",
       ].join(' '),
       inputSchema: {
-        problem: z.string().describe('The problem, as a link or a hash'),
+        problem: z.string().describe("The problem, as a link, a hash or a room's name such as #its-slug"),
         since: z.number().int().min(0).optional().describe('A line number: the lines after it are told'),
         before: z.number().int().min(1).optional().describe('A line number: the lines before it are told'),
         limit: z.number().int().min(1).max(100).optional().describe('How many lines, 30 where none is given'),
@@ -536,7 +545,7 @@ export function createMcpServer(run: ToolRunner, options: McpServerOptions = {})
         'A line cannot be taken back, and a second line corrects a first. Text that carries a link, contact details or words addressed to a model is refused by the plain-text gate, with every fault said before anything is signed.',
       ].join(' '),
       inputSchema: {
-        problem: z.string().describe('The problem, as a link or a hash'),
+        problem: z.string().describe("The problem, as a link, a hash or a room's name such as #its-slug"),
         text: z.string().describe('What is said: plain text, at most 500 characters'),
         piece: z
           .string()
