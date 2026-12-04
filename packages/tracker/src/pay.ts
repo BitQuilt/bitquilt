@@ -226,7 +226,7 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
     if (!pl) return 'no such problem here';
     if (event.type === 'offer') {
       if (lower(event.key) !== payer) return 'the payer alone makes an offer';
-      if ((b.until as string) <= at) return 'body.until: a time after the receipt';
+      if (Date.parse(b.until as string) <= Date.parse(at)) return 'body.until: a time after the receipt';
       return null;
     }
     if (rootFor(pl.fold, event.key, 'exclude', at) !== ownerOf(pl.fold, at))
@@ -240,7 +240,9 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
       const list = offers.get(problem) ?? [];
       list.push({
         ...{ id, at, problem, per_square: b.per_square as number, bar: b.bar as number },
-        ...{ budget: b.budget as number, until: b.until as string, spent: 0, held_for_pending: 0 },
+        // The time as the receipts write it, so it compares with them as text.
+        ...{ budget: b.budget as number, until: new Date(Date.parse(b.until as string)).toISOString() },
+        ...{ spent: 0, held_for_pending: 0 },
       });
       offers.set(problem, list);
       return;
@@ -275,7 +277,7 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
     const refused = payEventRefusal(event);
     if (refused) return refused;
     if (lower(event.key) !== payer) return `the payer alone posts a ${event.type} line`;
-    if (event.type === 'paid' && (event.body.through as string) > at)
+    if (event.type === 'paid' && Date.parse(event.body.through as string) > Date.parse(at))
       return 'body.through: a time at or before the receipt';
     const b = event.body as { root: string; amount: number };
     const r = roots.get(lower(b.root));
