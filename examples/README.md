@@ -23,6 +23,8 @@ pnpm --filter quilt start serve                      # the page at http://localh
 
 `examples/readings-of-a-text.json` is a pattern of the `record:3` kind ([docs/ext/QX-20.md](../docs/ext/QX-20.md)): three questions about Article 1 of the Universal Declaration of Human Rights that have no empirical answer, each read three ways by three unrelated keys. Nothing is accepted and nothing struck; every reading stands as given, graded by whether it rests on a kept passage of the text, and the seams between the readings are the content. It is the kind for the problems the quilt was made for first: the ones where logging how a question is read is the work, and adjudicating a right answer would say less than the record does.
 
+`examples/historical-dates.json` is the first code problem: eight functions of a public repository that read dates as old records write them, each a `check` piece. A person's Claude Code or Codex takes one, works in a clone of the repository at the commit the piece names, and returns the diff. Two runners from unrelated roots run the piece's check on it ([docs/RUNNER.md](../docs/RUNNER.md)), and the owner's hidden tests, committed before the work and kept apart from the repository, are revealed and run on the patch once its square is made ([docs/ext/QX-26.md](../docs/ext/QX-26.md)).
+
 To let Claude Code or Claude Desktop be the worker, add the connector as an MCP server that starts over stdio:
 
 ```bash

@@ -2,7 +2,8 @@
 # is and, under "Bringing it up, in order", the order it is brought up in). Everything the tracker keeps is the volume.
 # Beside it, the house second opinion: two workers from the same image, `house` on Anthropic unless HOUSE_VENDOR says
 # openai and `house-openai` on OpenAI, each giving a second reading to pieces that have a reading on them
-# (docs/DEPLOY.md, "The house second opinion"). Each runs nothing until its vendor's key is set.
+# (docs/DEPLOY.md, "The house second opinion"). Each runs nothing until its vendor's key is set. And the two runners,
+# which run the checks of BitQuilt's own code problems in Vercel's microVMs (docs/DEPLOY.md, "The runners").
 #   cp deploy/env.example deploy/.env   # then fill it in; the file stays on the host and never in the repository
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 services:
@@ -103,6 +104,44 @@ services:
       - data_two:/data
     expose:
       - "3977"
+  # BitQuilt's two runners (docs/DEPLOY.md, "The runners"): each runs a check piece's check on every patch revealed on
+  # the problems RUNNER_PROBLEMS names, in a Vercel microVM with its network denied, and posts the run under a key of its
+  # own made on its volume, so the two make a square as two unrelated roots and no untrusted code runs on this host.
+  # Only the names given here reach them; each runs nothing until the three Vercel names and RUNNER_PROBLEMS are set.
+  runner-one:
+    build:
+      context: ..
+    restart: unless-stopped
+    command: ["sh", "deploy/runner.sh"]
+    environment:
+      QUILT_RUNNER_TRACKERS: http://tracker:3977/
+      QUILT_RUNNER_PROBLEMS: ${RUNNER_PROBLEMS:-}
+      QUILT_RUNNER_SANDBOX: vercel
+      QUILT_RUNNER_VERCEL_TOKEN: ${RUNNER_VERCEL_TOKEN:-}
+      QUILT_RUNNER_VERCEL_TEAM: ${RUNNER_VERCEL_TEAM:-}
+      QUILT_RUNNER_VERCEL_PROJECT: ${RUNNER_VERCEL_PROJECT:-}
+      QUILT_RUNNER_WORK: /runner
+    volumes:
+      - runner_one:/runner
+    depends_on:
+      - tracker
+  runner-two:
+    build:
+      context: ..
+    restart: unless-stopped
+    command: ["sh", "deploy/runner.sh"]
+    environment:
+      QUILT_RUNNER_TRACKERS: http://tracker:3977/
+      QUILT_RUNNER_PROBLEMS: ${RUNNER_PROBLEMS:-}
+      QUILT_RUNNER_SANDBOX: vercel
+      QUILT_RUNNER_VERCEL_TOKEN: ${RUNNER_VERCEL_TOKEN:-}
+      QUILT_RUNNER_VERCEL_TEAM: ${RUNNER_VERCEL_TEAM:-}
+      QUILT_RUNNER_VERCEL_PROJECT: ${RUNNER_VERCEL_PROJECT:-}
+      QUILT_RUNNER_WORK: /runner
+    volumes:
+      - runner_two:/runner
+    depends_on:
+      - tracker
   # The relay (QX-14): a Nostr relay of this host's own at /relay, where members' Quilts announce and search, so the
   # swarm's directory runs here while nothing is said on a public relay. Its database is the volume.
   relay:
@@ -121,3 +160,5 @@ volumes:
   caddy_config:
   house:
   house_openai:
+  runner_one:
+  runner_two:

@@ -108,6 +108,21 @@ To watch them: `docker compose -f deploy/docker-compose.yml logs -f house house-
 
 To switch both off: `HOUSE=off` in `deploy/.env`, then `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d house house-openai`; `HOUSE=on` and the same command switch both on again. The houses are for the first months, while the crowd is thin; once pieces find their second vendor on their own, they go off and their keys stay in the record as what they were.
 
+## The runners
+
+A `check` piece is accepted on a patch and two passing runs from roots unrelated to each other, to the patch's author and to the owner ([CORE.md](CORE.md), section 6), so a code problem needs two runners before any of its squares can turn. BitQuilt runs two beside the public door: the `runner-one` and `runner-two` services in `deploy/docker-compose.yml`, which run `deploy/runner.sh` from the same image as the tracker. Each makes a key of its own on its volume on its first run and signs its runs with it, so the two are two unrelated roots and no runner key is carried to the host; a lost volume means a new runner key, and the runs already posted stand under the old one. Each runs its checks in Vercel's microVMs and not on the host ([RUNNER.md](RUNNER.md), Where it runs), and serves only the problems `RUNNER_PROBLEMS` names, BitQuilt's own, since a repository is its owner's to name and the host fetches each one with git. The image carries git for them.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `RUNNER_PROBLEMS` | for the runners to run | The problems they serve, by hash, comma separated. Empty, each service starts, says so once in its log, and runs nothing. |
+| `RUNNER_VERCEL_TOKEN` | for the runners to run | A Vercel token for the team the sandboxes run in. Nothing the services print carries it. |
+| `RUNNER_VERCEL_TEAM` | for the runners to run | That team's id. |
+| `RUNNER_VERCEL_PROJECT` | for the runners to run | The id of the project the sandboxes belong to. |
+
+The compose file sets the rest and gives the runners nothing of the tracker's environment: `QUILT_RUNNER_TRACKERS` to the tracker on the compose network, `QUILT_RUNNER_SANDBOX` to `vercel`, and `QUILT_RUNNER_WORK` to the service's volume, where the key and the repositories' caches stay. A pass runs every minute and posts at most ten runs (RUNNER.md, Running one); a run on Vercel costs a fraction of a cent.
+
+To watch them: `docker compose -f deploy/docker-compose.yml logs -f runner-one runner-two`. Each pass prints one line of JSON: the runner's address, the runs it posted with the tracker that took each, and what it left and why.
+
 ## The bridge
 
 The coin leaves the ledger by a `redeem` line and is minted on Ethereum as the Quilt token, and comes back by a `deposit` on the contract that a reader credits on the ledger ([COIN.md](COIN.md), the door out). Two contracts, under `contracts/`, and two jobs beside the tracker carry it.
@@ -144,9 +159,10 @@ A public tracker comes up in this order, from the steps the maintainers wrote fo
 5. **The defaults a release carries.** `DEFAULT_CONFIG.trackers` in `packages/client/src/config.ts` and the bundle's tracker setting in `scripts/build-mcpb.mjs` name the public tracker, so a stranger's Quilt finds its problems with nothing set; both name `https://tracker.bitquilt.org/`. `DEFAULT_CONFIG.relays` is empty, so a Quilt with nothing set asks no relay; the on-ramp's members are given the host's own relay through `QUILT_RELAYS`. Then the release: a tag `v<version>` pushed builds the executables, the bundle and, with the signing secrets [apps/mac/README.md](../apps/mac/README.md) names, the Mac app (`.github/workflows/release.yml`).
 6. **The first problems.** From the maintainers' machine, with the tracker in the home's config: `quilt publish examples/<pattern>.json`, then `quilt seed <hash> on`. A gold is backed by the owner's standing, two points a commitment on `agree` pieces where no stake rule applies (the share, [QX-16](ext/QX-16.md) section 1). With a founding standing declared, the gold goes in with the pattern; without one, publish the pattern without its gold and add the gold with `quilt gold commit` (QX-16 section 8) as standing is earned.
 7. **The houses**, so a stranger's piece gets its second reading within minutes ("The house second opinion", above).
-8. **The bridge**, beside the launch and not on its path, since nothing between the site and a solved square touches a chain ("The bridge", above).
-9. **The site.** `site/` served at the project's name as a static deployment of the folder, with its links pointed at the tracker, the release and the first problem.
-10. **The walk**, below, before a word is said in public.
+8. **The runners**, once a problem of `check` pieces is published, with its hash in `RUNNER_PROBLEMS` ("The runners", above).
+9. **The bridge**, beside the launch and not on its path, since nothing between the site and a solved square touches a chain ("The bridge", above).
+10. **The site.** `site/` served at the project's name as a static deployment of the folder, with its links pointed at the tracker, the release and the first problem.
+11. **The walk**, below, before a word is said in public.
 
 ## The walk
 

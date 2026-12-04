@@ -3,7 +3,8 @@
  * and the node's home at /data, which is what deploy/docker-compose.yml runs for the public door. The store and the
  * members' homes stay where the hosted binary kept them, under the volume. Every service the compose file builds from
  * the image names its own command, so the image's default starts nothing the host runs; the two doors name their roles
- * and their home, and the houses their own home for the key they sign with (deploy/house.sh).
+ * and their home, the houses their own home for the key they sign with (deploy/house.sh), and the runners their checks
+ * on Vercel, only the problems RUNNER_PROBLEMS names, and none of the tracker's environment (deploy/runner.sh).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -57,7 +58,14 @@ describe('the image', () => {
 
   it('is started by the compose file only with a command each service names, as the public door already ran', () => {
     const built = [...services(read('deploy/docker-compose.yml'))].filter(([, body]) => /^ {4}build:/m.test(body));
-    expect(built.map(([name]) => name)).toEqual(['tracker', 'house', 'house-openai', 'tracker-two']);
+    expect(built.map(([name]) => name)).toEqual([
+      'tracker',
+      'house',
+      'house-openai',
+      'tracker-two',
+      'runner-one',
+      'runner-two',
+    ]);
     for (const [name, body] of built) expect(body, name).toMatch(/^ {4}command: \[.+\]$/m);
     const doors = built.filter(([, body]) => body.includes('"@bitquilt/node", "start"'));
     expect(doors.map(([name]) => name)).toEqual(['tracker', 'tracker-two']);
@@ -67,5 +75,12 @@ describe('the image', () => {
     ]);
     const houses = built.filter(([, body]) => body.includes('deploy/house.sh'));
     expect(houses.map(([, body]) => setting(body, 'QUILT_HOME'))).toEqual(['/house', '/house-openai']);
+    const runners = built.filter(([, body]) => body.includes('deploy/runner.sh'));
+    expect(runners.map(([name]) => name)).toEqual(['runner-one', 'runner-two']);
+    for (const [name, body] of runners) {
+      expect(setting(body, 'QUILT_RUNNER_SANDBOX'), name).toBe('vercel');
+      expect(setting(body, 'QUILT_RUNNER_PROBLEMS'), name).toBe('${RUNNER_PROBLEMS:-}');
+      expect(body, name).not.toMatch(/env_file/);
+    }
   });
 });

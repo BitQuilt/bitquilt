@@ -3,6 +3,8 @@
 # file builds from this image names its own command. docs/DEPLOY.md says how to run it. Everything it keeps lives under
 # /data: the chain, the names, the encrypted keys.
 FROM node:24-slim
+# git and the system's certificates, for the runners, which fetch each problem's repository by its commit (docs/RUNNER.md).
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /app
 COPY . .
