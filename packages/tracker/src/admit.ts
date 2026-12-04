@@ -58,6 +58,7 @@ import {
 import { type CoinLockView, type CoinWord, COIN_LOG, coinEventRefusal } from './coin.js';
 import { hideBodyProblems } from './hide.js';
 import { admitHiddenTest } from './hidden-tests.js';
+import { PAY_LOG, payEventRefusal } from './pay.js';
 import { Refusal, json } from './http.js';
 import type { PullDoor } from './peers.js';
 import { SAY_PER_HOUR, roomHeld } from './room.js';
@@ -71,13 +72,14 @@ import { hostedPost, witnessOf } from './witness.js';
 const MAX_BODY = 4 * 1024 * 1024;
 
 /**
- * Which log a post goes to: a problem's, the identity log, the coin log (QX-17), or the log of a problem's room
- * (QX-25), named by the problem the post is under.
+ * Which log a post goes to: a problem's, the identity log, the coin log (QX-17), the pay log (QX-27), or the log of a
+ * problem's room (QX-25), named by the problem the post is under.
  */
 export type Log =
   | { kind: 'problem'; hash: Hash }
   | { kind: 'identity' }
   | { kind: 'coin' }
+  | { kind: 'pay' }
   | { kind: 'room'; hash: Hash };
 /**
  * What the door read of an event it admits: the chain it is appended to, and the word it vouches for in the receipt's
@@ -106,6 +108,7 @@ type Reads = Pick<
   | 'hidden'
   | 'coin'
   | 'coinHome'
+  | 'pay'
   | 'homeRate'
 >;
 /**
@@ -520,11 +523,13 @@ export async function postEvent(cx: Reads, req: IncomingMessage, res: ServerResp
   const { chain, word } = await exactly(() =>
     log.kind === 'coin'
       ? admitCoinEvent(cx, event)
-      : log.kind === 'identity'
-        ? admitIdentityEvent(cx, event)
-        : log.kind === 'room'
-          ? admitRoomEvent(cx, event, log.hash, true)
-          : admitProblemEvent(cx, event, log.hash, personSeatIn([wrapper])),
+      : log.kind === 'pay'
+        ? admitPayEvent(cx, event)
+        : log.kind === 'identity'
+          ? admitIdentityEvent(cx, event)
+          : log.kind === 'room'
+            ? admitRoomEvent(cx, event, log.hash, true)
+            : admitProblemEvent(cx, event, log.hash, personSeatIn([wrapper])),
   );
   if (store.hasEvent(chain, id)) throw new Refusal(409, 'already here');
   const extra = hosted ? { ...witnessOf(req), ...word } : word;
@@ -593,6 +598,19 @@ export function pullDoorOf(cx: Reads): PullDoor {
  * layer's (QX-17 section 2), which the fold reads too, so what it takes is COIN_EVENTS in coin.ts, said once for
  * both.
  */
+/**
+ * The pay log's door (QX-27 section 2): an offer and a paid or held line from the payer, an exclusion from the
+ * problem's owner, each as the pay layer would keep it at now.
+ */
+function admitPayEvent({ options, pay }: Reads, event: Event): Admitted {
+  if (!options.pay) throw new Refusal(404, 'this tracker keeps no pay');
+  const refused = payEventRefusal(event);
+  if (refused) throw new Refusal(400, refused);
+  const a = pay()!.admit(event);
+  if (!a.ok) throw new Refusal(400, a.why);
+  return { chain: PAY_LOG };
+}
+
 function admitCoinEvent({ options, coin }: Reads, event: Event): Admitted {
   if (!options.coin) throw new Refusal(404, 'this tracker carries no coin');
   const refused = coinEventRefusal(event);

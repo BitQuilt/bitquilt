@@ -25,7 +25,8 @@ const owner = key(9),
   C = key(3),
   D = key(4),
   treasury = key(7),
-  reader = key(40);
+  reader = key(40),
+  payer = key(41);
 const by = (model: string) => ({ model, client: 'test/0', can: ['web' as const] });
 const schema = {
   type: 'object' as const,
@@ -53,6 +54,7 @@ const KEPT = new TextEncoder().encode('A page this tracker keeps.');
 const KEPT_HASH = hashBytes(KEPT);
 const NO_ROUTE = 'no such route';
 const NO_COIN = 'this tracker carries no coin';
+const NO_PAY = 'this tracker keeps no pay';
 
 const T0 = '2026-11-07T00:00:00.000Z';
 const coin = {
@@ -69,9 +71,11 @@ const coin = {
   redeem_from: T0,
   reader: addr(reader),
 };
+/** The pay's parameters (QX-27), which the tracker with the coin keeps too. */
+const pay = { payer: addr(payer), currency: 'usd' as const, unit: 'cent' as const };
 const limits = { keyPerHour: 1000, ipPerHour: 10000 };
 const plain = boot('2026-11-07T12:00:00Z', { limits });
-const coined = boot('2026-11-07T12:00:00Z', { limits, coin });
+const coined = boot('2026-11-07T12:00:00Z', { limits, coin, pay });
 let question: Hash;
 let lockId: Hash;
 
@@ -92,6 +96,7 @@ interface Ask extends Answer {
 interface Route {
   listed: string | null;
   coin?: true;
+  pay?: true;
   path: string;
   query?: string;
   asks: Ask[];
@@ -183,6 +188,23 @@ function routes(t: Booted): Route[] {
     { listed: '/offer', path: '/offer', query: asked, asks: [get(200), post(404, NO_ROUTE)] },
     { listed: '/hidden', path: '/hidden', asks: [get(200), post(404, NO_ROUTE)] },
     { listed: '/counts', path: '/counts', asks: [get(200), post(404, NO_ROUTE)] },
+    // Any method but POST lists the pay log (QX-27).
+    {
+      listed: '/pay/events',
+      pay: true,
+      path: '/pay/events',
+      asks: [
+        get(200),
+        {
+          method: 'POST',
+          body: () =>
+            sent(ev(payer, 'offer', { problem: P, per_square: 1, bar: 0, budget: 1, until: '2027-01-01T00:00:00Z' }))(),
+          status: 202,
+        },
+        { method: 'PUT', status: 200 },
+      ],
+    },
+    { listed: '/pay/state', pay: true, path: '/pay/state', asks: [get(200), post(405, 'GET')] },
     // Any method but POST lists the coin log.
     {
       listed: '/coin/events',
@@ -288,7 +310,7 @@ describe("the door's routes", () => {
   it("lists every route it answers but the front page and the well-known document, in the order of its table, and the coin's only where it carries the coin", async () => {
     const all = routes(plain);
     const listed = (withCoin: boolean) =>
-      all.filter((r) => r.listed !== null && (withCoin || !r.coin)).map((r) => r.listed);
+      all.filter((r) => r.listed !== null && (withCoin || (!r.coin && !r.pay))).map((r) => r.listed);
     expect((await plain.get<{ routes: string[] }>('/.well-known/quilt')).routes).toEqual(listed(false));
     expect((await coined.get<{ routes: string[] }>('/.well-known/quilt')).routes).toEqual(listed(true));
   });
@@ -316,6 +338,7 @@ describe("the door's routes", () => {
       const row = table[at]!;
       expect(row.listed === false ? null : row.path, `${r.path} is listed as its row says`).toBe(r.listed);
       expect(row.guard === 'coin', `${r.path} is the coin's as its row says`).toBe(r.coin === true);
+      expect(row.guard === 'pay', `${r.path} is the pay's as its row says`).toBe(r.pay === true);
       // The first row that takes a path answers it: where a later row takes it too, the first answers every method, so
       // the later is never asked.
       if (taking.length > 1) expect(row.otherwise, `${r.path} is taken by two rows`).toBeDefined();
@@ -328,7 +351,7 @@ describe("the door's routes", () => {
   });
 
   it("answers each route's methods on a tracker without the coin, OPTIONS on every path, and 404 for every path under /coin", async () => {
-    for (const r of routes(plain).filter((x) => !x.coin)) {
+    for (const r of routes(plain).filter((x) => !x.coin && !x.pay)) {
       const path = r.query ? `${r.path}?${r.query}` : r.path;
       for (const a of r.asks)
         expect(await answer(plain, a.method, path, a.body?.()), `${a.method} ${r.path}`).toEqual({
@@ -345,11 +368,17 @@ describe("the door's routes", () => {
       for (const method of ['GET', 'POST'])
         expect(await answer(plain, method, path), `${method} ${path}`).toEqual({ status: 404, error: NO_COIN });
     }
+    for (const path of ['/pay/events', '/pay/state'])
+      for (const method of ['GET', 'POST'])
+        expect(await answer(plain, method, path), `${method} ${path}`).toEqual({ status: 404, error: NO_PAY });
+    // The pay has no fallback of its own: any other path under /pay finds no route.
+    for (const path of ['/pay/nope', '/pay'])
+      expect(await answer(plain, 'GET', path), `GET ${path}`).toEqual({ status: 404, error: NO_ROUTE });
     expect(await answer(plain, 'GET', '/nothing')).toEqual({ status: 404, error: NO_ROUTE });
   });
 
   it("answers the coin's routes and their fallbacks on a tracker that carries the coin", async () => {
-    for (const r of routes(coined).filter((x) => x.coin)) {
+    for (const r of routes(coined).filter((x) => x.coin || x.pay)) {
       for (const a of r.asks)
         expect(await answer(coined, a.method, r.path, a.body?.()), `${a.method} ${r.path}`).toEqual({
           status: a.status,
@@ -358,6 +387,7 @@ describe("the door's routes", () => {
       expect((await answer(coined, 'OPTIONS', r.path)).status, `OPTIONS ${r.path}`).toBe(204);
     }
     expect(await answer(coined, 'GET', '/coin')).toEqual({ status: 404, error: NO_ROUTE });
+    expect(await answer(coined, 'GET', '/pay')).toEqual({ status: 404, error: NO_ROUTE });
   });
 
   it('answers a path that opens with /coin and is not under it as an unknown path, with the coin or without', async () => {
@@ -409,7 +439,7 @@ describe("the door's routes", () => {
 
 describe("the address's hourly limit", () => {
   const ipPerHour = 3;
-  const capped = boot('2026-11-07T12:00:00Z', { limits: { keyPerHour: 1000, ipPerHour }, coin });
+  const capped = boot('2026-11-07T12:00:00Z', { limits: { keyPerHour: 1000, ipPerHour }, coin, pay });
   const coinless = boot('2026-11-07T12:00:00Z', { limits: { keyPerHour: 1000, ipPerHour } });
   const OVER: Answer = { status: 429, error: "over the hour's limit" };
   /** A body no write takes: refused once it is read, so a write sent it changes nothing but the address's budget. */
@@ -424,6 +454,7 @@ describe("the address's hourly limit", () => {
     { method: 'POST', row: '/p/<hash>/room/events', path: `/p/${P}/room/events`, malformed: 'not JSON' },
     { method: 'POST', row: '/k/events', path: '/k/events', malformed: 'not JSON' },
     { method: 'PUT', row: '/b/<hash>', path: `/b/${KEPT_HASH}`, malformed: 'the bytes do not match the hash' },
+    { method: 'POST', row: '/pay/events', path: '/pay/events', malformed: 'not JSON' },
     { method: 'POST', row: '/coin/events', path: '/coin/events', malformed: 'not JSON' },
   ];
   /** The reads on the writes' paths, and the listing any method but POST gets on the two logs. */
@@ -437,6 +468,8 @@ describe("the address's hourly limit", () => {
     { method: 'GET', path: `/b/${KEPT_HASH}` },
     { method: 'GET', path: '/coin/events' },
     { method: 'PUT', path: '/coin/events' },
+    { method: 'GET', path: '/pay/events' },
+    { method: 'PUT', path: '/pay/events' },
   ];
   let clients = 0;
   /** An address no request has come from yet, so its hour's budget is whole. */
@@ -471,7 +504,7 @@ describe("the address's hourly limit", () => {
     await coinless.close();
   });
 
-  it('counts the writes of every row that takes a method other than GET, and those are these six', () => {
+  it('counts the writes of every row that takes a method other than GET, and those are these seven', () => {
     const taken = capped.tracker.routes.flatMap((row) =>
       (['POST', 'PUT'] as const).flatMap((method) => (row[method] ? [`${method} ${row.path}`] : [])),
     );
@@ -481,7 +514,7 @@ describe("the address's hourly limit", () => {
   it('refuses every write once any one of them has spent the budget, before the body is read, and answers every read as before', async () => {
     for (const [t, writes] of [
       [capped, WRITES],
-      [coinless, WRITES.filter((w) => w.row !== '/coin/events')],
+      [coinless, WRITES.filter((w) => w.row !== '/coin/events' && w.row !== '/pay/events')],
     ] as const) {
       for (const spender of writes) {
         const from = fresh();

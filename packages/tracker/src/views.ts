@@ -51,6 +51,7 @@ import { type CoinFolded, type CoinLayer, type LogHead, COIN, COIN_LOG } from '.
 import { DAYS_MAX, daysFrom, funnel } from './counts.js';
 import { HIDE } from './hide.js';
 import { HIDDEN_TESTS, hiddenTestWords, hiddenTestsOf } from './hidden-tests.js';
+import { PAY, PAY_LOG } from './pay.js';
 import { Refusal } from './http.js';
 import { PEER_PULL, PEER_PULL_EVERY_MS } from './peers.js';
 import { SAY_PER_HOUR } from './room.js';
@@ -75,6 +76,7 @@ type Reads = Pick<
   | 'hidden'
   | 'coin'
   | 'coinHome'
+  | 'pay'
   | 'tracesOf'
 >;
 
@@ -120,10 +122,16 @@ export function wellKnown({ options, url, limits, stampNeeded, coinHome, coin, n
     answers: { extension: ANSWERS },
     room: { extension: ROOM, text_max: SAY_TEXT_MAX, per_hour: SAY_PER_HOUR },
     coin: options.coin ? { extension: COIN, ...options.coin, home: coinHome() } : null,
+    pay: options.pay ? { extension: PAY, ...options.pay } : null,
     // The paths a client reads: the listed rows of the door's table, in the order `handle` tries them, and the coin's
     // only where this tracker carries the coin.
     routes: routes
-      .filter((r) => r.listed !== false && (r.guard !== 'coin' || Boolean(options.coin)))
+      .filter(
+        (r) =>
+          r.listed !== false &&
+          (r.guard !== 'coin' || Boolean(options.coin)) &&
+          (r.guard !== 'pay' || Boolean(options.pay)),
+      )
       .map((r) => r.path),
   };
 }
@@ -788,6 +796,15 @@ export function coinCredits({ store, options, coin }: Reads, query: URLSearchPar
  * QX-17 section 6: the coin as this tracker computes it (`coinAt`), the parameters, every balance and what was dropped,
  * with what the balances were folded over (`foldedOver`), for the mirror.
  */
+/**
+ * QX-27 section 5: the pay as the layer computes it at now, each offer, square and root, with the pay log's head; null
+ * where this tracker keeps none, which the route's guard answers before.
+ */
+export function payState({ store, pay }: Reads) {
+  const p = pay()!;
+  return { ...p.state, head: store.head(PAY_LOG) };
+}
+
 export function coinState({ store, options, layer, coin, coinHome, now }: Reads) {
   const layered = layer();
   const c = coin(layered, coinAt(layered.now, now()))!;

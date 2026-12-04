@@ -29,6 +29,7 @@ import { keepBlob, limit, postEvent, publish, pullDoorOf } from './admit.js';
 import { PRIVATE_RANGES, clientAddress, rangesOf } from './address.js';
 import { type Layer, challengeLayer } from './challenge.js';
 import { type CoinLayer, type CoinParams, COIN_LOG, coinLayer } from './coin.js';
+import { type PayLayer, type PayParams, PAY_LOG, payLayer } from './pay.js';
 import { assisted, offer } from './hand.js';
 import { type Hidden, hiddenNow } from './hide.js';
 import { Refusal, json } from './http.js';
@@ -48,6 +49,7 @@ import {
   coinLock,
   coinRedeems,
   coinState,
+  payState,
   countsOf,
   events,
   index,
@@ -122,6 +124,8 @@ export interface TrackerOptions {
    * QX-17: the coin this tracker carries, or reads from a home; absent, it has no coin log and honours no coin lock.
    */
   coin?: CoinParams;
+  /** QX-27: the pay this tracker keeps, its payer named; absent, it has no pay log. */
+  pay?: PayParams;
   /** How the tracker reaches another tracker: the coin's home for a coin lock, and its parameters. */
   fetchImpl?: typeof fetch;
 }
@@ -198,6 +202,8 @@ export interface Context {
   readonly coin: (layered?: Layer, at?: string) => CoinLayer | null;
   /** QX-17: where the coin's log is kept: `here`, another tracker's address, or null where there is no coin. */
   readonly coinHome: () => string | null;
+  /** QX-27: the pay over the layer at now, from the pay log and the parameters; null where this tracker keeps none. */
+  readonly pay: () => PayLayer | null;
   /** QX-19: each piece's traces, grade and seams on a problem, read once per layer. */
   readonly tracesOf: (pl: ProblemLayer) => Map<Hash, PieceTraces>;
   /** QX-17 section 5: the burn rate the coin's home publishes, read once where its answer for a lock gives none. */
@@ -317,6 +323,11 @@ function contextOf(options: TrackerOptions): Context {
   }
   const coinHome = (): string | null => (options.coin ? (options.coin.home ?? 'here') : null);
 
+  /** QX-27: the pay over the layer at now, from the pay log and the parameters; null where this tracker keeps none. */
+  function pay(): PayLayer | null {
+    return options.pay ? payLayer(options.pay, store.lines(PAY_LOG), layer(), now()) : null;
+  }
+
   function view(hash: Hash): ProblemLayer | null {
     return viewIn(layer(), hash);
   }
@@ -363,6 +374,7 @@ function contextOf(options: TrackerOptions): Context {
     hidden,
     coin,
     coinHome,
+    pay,
     tracesOf,
     homeRate: null,
   };
@@ -515,6 +527,16 @@ export function createTracker(options: TrackerOptions): Tracker {
     { path: '/offer', GET: ({ res, query }) => offer(cx, res, query) },
     { path: '/hidden', GET: ({ res }) => json(res, 200, { hidden: [...hidden().values()] }) },
     { path: '/counts', GET: ({ res, query }) => json(res, 200, countsOf(cx, query)) },
+    // The pay (QX-27): its log, which any method but POST lists, and what the layer computes from it; each path 404 on
+    // a tracker that keeps none.
+    {
+      path: '/pay/events',
+      guard: 'pay',
+      GET: ({ res, query }) => events(store, res, PAY_LOG, Number(query.get('since') ?? 0)),
+      POST: limited(({ req, res }) => postEvent(cx, req, res, { kind: 'pay' })),
+      otherwise: 'GET',
+    },
+    { path: '/pay/state', guard: 'pay', GET: ({ res }) => json(res, 200, payState(cx)), otherwise: 405 },
     // The coin (QX-17): its log, which any method but POST lists, and what the layer computes from it. Every path under
     // /coin is the coin's, 404 on a tracker that carries none; on one that does, a method a row does not take is 405.
     {
@@ -588,6 +610,7 @@ export function createTracker(options: TrackerOptions): Tracker {
         if (route.guard === 'problem' && !store.getEnvelope(segments.hash!))
           throw new Refusal(404, 'no such problem here');
         if (route.guard === 'coin' && !options.coin) throw new Refusal(404, 'this tracker carries no coin');
+        if (route.guard === 'pay' && !options.pay) throw new Refusal(404, 'this tracker keeps no pay');
         const run = handlerOf(route, method);
         if (run) return await run({ req, res, query: u.searchParams, ...segments });
         if (route.otherwise === 405) throw new Refusal(405, 'GET');

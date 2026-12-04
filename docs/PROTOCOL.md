@@ -89,6 +89,7 @@ The event line and the core's types are CORE.md section 4. A claim is an intent,
 | `hidden_tests`, `hidden_test_reveal`, `hidden_test_run` | problem | The owner's blind tests for code, one revealed on an accepted piece, and a runner's run of it | [QX-26](ext/QX-26.md) section 1 |
 | `say` | room | One line said in a problem's room | [QX-25](ext/QX-25.md) section 1 |
 | `lock`, `pay`, `burn`, `transfer`, `redeem`, `credit` | coin | The coin's own events | [QX-17](ext/QX-17.md) section 2 |
+| `offer`, `exclude`, `paid`, `held` | pay | The payer's offer for a problem, an owner's exclusion, and what the payer paid and holds | [QX-27](ext/QX-27.md) section 2 |
 
 **Receipts** are CORE.md section 5, which gives the wrapper's values and not what they mean. `custody` is `hosted` where the tracker signed with a key it holds for the member, and `self` where the signature arrived made. `seat` is `person` or `ai`, who sits at the seat, which only the tracker that opened the seat knows. The reference writes `hosted` and `ai` on everything its on-ramp posts to it, and `self` with no seat on every other post (`postEvent` in `packages/tracker/src/admit.ts`). Through the connector a member's product makes the calls; the on-ramp's own hourly turn makes the rest, the gold due revealed (QX-16), the briefs sharpened (QX-19 section 4), the proposed pieces taken (QX-22 section 4) and the problems announced (QX-13 section 3), and those carry no `via`, since no product made them. The `human` verifier counts a hosted custody as a person's seat whatever its `seat` says, since the on-ramp opened the seat for a member, a person who took an address at its door (verifiers.md section 2). These and QX-18's `via` are the tracker's word, not the ledger's, and a reader decides whose word to take.
 
@@ -170,12 +171,14 @@ Every answer the tracker writes itself allows any origin, so a page on any site 
 | `/offer` | GET | For `key`, `can`, `model`: problems in QX-5 section 2's order | 400 |
 | `/hidden` | GET | Every hide in force (QX-6 section 3) | |
 | `/counts` | GET | The launch funnel by UTC day, `days` 1 to 365 | 400 |
+| `/pay/events` | GET, POST | The pay log; a post (QX-27 section 2) | 400, 409, 413, 429 |
+| `/pay/state` | GET | Each offer, each square with what it earned, and each root's earned, paid, held and due (QX-27 section 5) | |
 | `/coin/events` | GET, POST | The coin log; a post (QX-17 section 2) | 400, 409, 413, 429 |
 | `/coin/lock/<id>`, `/coin/balance/<root>` | GET | A coin lock; a root's balance (QX-17 section 6) | 400, 404 |
 | `/coin/epochs`, `/coin/redeems`, `/coin/credits` | GET | The epochs; redeem and credit lines (QX-17 section 6) | 400 |
 | `/coin/state` | GET | Every balance, for the mirror: `head`, `at`, `params`, `balances`, `dropped`, and `folded`, what the balances were folded over, the layer's time and each chain's head (QX-17 section 6) | |
 
-A tracker lists the `/coin` routes only where it carries the coin. A hidden problem is `410` to `next` and to a post, and still served (QX-6 section 3). `routes.test.ts` holds each route's statuses, the guard asked before the method, each path finding its own row in the table's order, and the writes the address's limit counts. `protocol-table.test.ts` holds this section to the table and to the door. Neither reads the refusals column.
+A tracker lists the `/coin` routes only where it carries the coin, and the `/pay` routes only where it keeps the pay. A hidden problem is `410` to `next` and to a post, and still served (QX-6 section 3). `routes.test.ts` holds each route's statuses, the guard asked before the method, each path finding its own row in the table's order, and the writes the address's limit counts. `protocol-table.test.ts` holds this section to the table and to the door. Neither reads the refusals column.
 
 ### What the door answers
 
@@ -256,12 +259,13 @@ The two rows under `/tools` are the connector's tools for an AI that can make a 
 
 ### Governance: what a tracker decides
 
-A tracker cannot forge an event, change a return or move a piece. It decides four things, the platform's politics, in the open rather than in the protocol:
+A tracker cannot forge an event, change a return or move a piece. It decides five things, the platform's politics, in the open rather than in the protocol:
 
 - **Curation.** Which problems it carries and lists. A problem no tracker carries is a file with a hash and nothing else. The maintainers' tracker declines a problem whose pieces name people outside public roles or from private sources ([APP.md](APP.md), What the index will also hold).
 - **Admission.** Which roots it relays, and at what rate: limits by key and by the keyed hash of a network address, pools for an address's first day, a mute, and a stamp it may ask on a `name` event or of roots below a standing. The reference may ask a stamp on a `name`. A stamp prices a crowd of roots in CPU time and does nothing against a funded adversary.
 - **Takedown.** Which events it hides on its own pages, by a signed `hide` the mirror and other trackers may honour (QX-6 sections 1 to 3). History keeps everything.
 - **Stake.** Whether it carries the coin or reads a home that does, which locks it honours, and the rate a burn is credited as standing ([COIN.md](COIN.md); QX-15 section 5; QX-17 sections 4 and 5). A tracker that honours none admits standing locks alone, and the map is the same either way.
+- **Pay.** Whether it keeps a pay record, and which payer it names: the root whose offers and payouts its pay log keeps, which holds money and is not a tracker ([QX-27](ext/QX-27.md)). A tracker that keeps none has no pay log, and the map is the same either way.
 
 A client chooses its trackers, and anyone may run one with other policies. This is where the trust the protocol does not provide is supplied, named so nobody mistakes the record for a guarantee it does not make.
 
