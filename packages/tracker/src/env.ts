@@ -16,6 +16,7 @@
  *   QUILT_FOUNDING_STANDING (a founding standing declared per root, <address>=<amount> comma separated, QX-1 section 2
  *     as amended)
  *   QUILT_COIN (the coin's parameters as JSON, QX-17; absent, no coin log and no coin lock honoured)
+ *   QUILT_PAY (the pay's parameters as JSON, QX-27, its payer named; absent, no pay log)
  *   QUILT_FIRST_SEEDER (the one key whose seeded problems a key with no accepted work is offered first, QX-5 section 2)
  *   QUILT_TRUSTED_PROXIES (the proxies whose X-Forwarded-For is believed, ranges comma separated; the private networks
  *     and the machine itself unless set; `none` believes no header)
@@ -23,6 +24,7 @@
  */
 import { type Address, isAddress } from '@bitquilt/core';
 import { type CoinParams, coinParamsProblems } from './coin.js';
+import { type PayParams, payParamsProblems } from './pay.js';
 import type { TrackerOptions } from './tracker.js';
 
 /**
@@ -57,8 +59,8 @@ export function foundingFromEnv(s: string | undefined): Record<string, number> {
 }
 
 /**
- * Reads the variables above; the coin's parameters are checked for shape, and a malformed QUILT_COIN throws naming the
- * field.
+ * Reads the variables above; the coin's and the pay's parameters are checked for shape, and a malformed QUILT_COIN or
+ * QUILT_PAY throws naming the field.
  */
 export function trackerOptionsFromEnv(env: NodeJS.ProcessEnv): TrackerEnv {
   let coin: CoinParams | undefined;
@@ -67,6 +69,13 @@ export function trackerOptionsFromEnv(env: NodeJS.ProcessEnv): TrackerEnv {
     const problems = coinParamsProblems(parsed);
     if (problems.length) throw new Error(`QUILT_COIN: ${problems[0]}`);
     coin = parsed as CoinParams;
+  }
+  let pay: PayParams | undefined;
+  if (env.QUILT_PAY) {
+    const parsed = JSON.parse(env.QUILT_PAY) as unknown;
+    const problems = payParamsProblems(parsed);
+    if (problems.length) throw new Error(`QUILT_PAY: ${problems[0]}`);
+    pay = parsed as PayParams;
   }
   const firstSeeder = env.QUILT_FIRST_SEEDER?.trim();
   if (firstSeeder && !isAddress(firstSeeder)) throw new Error('QUILT_FIRST_SEEDER: an address with its checksum');
@@ -94,6 +103,7 @@ export function trackerOptionsFromEnv(env: NodeJS.ProcessEnv): TrackerEnv {
       maintainers: list(env.QUILT_MAINTAINERS) as Address[],
       ...(env.QUILT_FOUNDING_STANDING ? { founding: foundingFromEnv(env.QUILT_FOUNDING_STANDING) } : {}),
       ...(coin ? { coin } : {}),
+      ...(pay ? { pay } : {}),
       ...(firstSeeder ? { firstSeeder: firstSeeder as Address } : {}),
     },
   };

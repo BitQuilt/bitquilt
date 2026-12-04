@@ -67,7 +67,18 @@ export interface HiddenTestView {
   digest: Hash | null;
   author: Address | null;
   state: HiddenTestState;
+  /** When the run that decided it was received; null while it is pending. */
+  decided_at: string | null;
   runs: HiddenTestRun[];
+}
+
+/** A decision on a patch: the test's piece, the patch's digest and author, the outcome, and when it was decided. */
+export interface HiddenTestDecision {
+  piece: Hash;
+  digest: Hash;
+  author: Address;
+  outcome: 'passed' | 'missed';
+  at: string;
 }
 
 /** A problem's hidden tests as a reader is handed them (QX-26 section 5). */
@@ -75,6 +86,8 @@ export interface HiddenTestsView {
   problem: Hash;
   counts: { committed: number; revealed: number; pending: number; lapsed: number; passed: number; missed: number };
   tests: HiddenTestView[];
+  /** Every decision, on the patch in force and on any patch a test was run on before its set was struck. */
+  decisions: HiddenTestDecision[];
   /** Each author's squares whose hidden test was decided, and how many of them passed (QX-26 section 4, Accuracy). */
   accuracy: { root: Address; decided: number; passed: number }[];
 }
@@ -203,7 +216,7 @@ function keep(fold: State, kept: Kept, event: Event, id: Hash, at: string): void
     const name = fold.byHash.get(piece)!.piece.name;
     kept.tests.set(piece, {
       ...{ piece, name, reveal: id, at, file: body.file as string, test: body.test as Hash },
-      ...{ digest: null, author: null, state: 'pending', runs: [] },
+      ...{ digest: null, author: null, state: 'pending', decided_at: null, runs: [] },
     });
     return;
   }
@@ -225,15 +238,19 @@ function read(pl: ProblemLayer): Kept {
  * QX-26 section 4: the runs at a digest, in receipt order, decided by the first two from roots unrelated to each other
  * whose exits agree, both 0 or both other than 0; pending until then.
  */
-export function decide(fold: State, runs: HiddenTestRun[], digest: Hash): HiddenTestState {
+export function decide(
+  fold: State,
+  runs: HiddenTestRun[],
+  digest: Hash,
+): { state: HiddenTestState; at: string | null } {
   const at = runs.filter((r) => r.digest === digest);
   for (let j = 1; j < at.length; j++)
     for (let i = 0; i < j; i++) {
       const [a, b] = [at[i]!, at[j]!];
       if (fold.related(a.root, b.root, b.at) || (a.exit === 0) !== (b.exit === 0)) continue;
-      return b.exit === 0 ? 'passed' : 'missed';
+      return { state: b.exit === 0 ? 'passed' : 'missed', at: b.at };
     }
-  return 'pending';
+  return { state: 'pending', at: null };
 }
 
 /** Whether a problem has settled at `at`: complete, with every window closed (QX-16 section 3). */
@@ -247,26 +264,27 @@ export function hiddenTestsOf(pl: ProblemLayer, at: string): HiddenTestsView {
   const tests = [...kept.tests.values()].map((t) => {
     const set = pl.fold.byHash.get(t.piece)?.accepting;
     const patch = set && set.kind !== 'agree' ? set.patch : null;
+    const decided = patch ? decide(pl.fold, t.runs, patch.digest) : { state: 'pending' as const, at: null };
     return {
       ...t,
       digest: patch?.digest ?? null,
       author: patch?.root ?? null,
-      state: patch ? decide(pl.fold, t.runs, patch.digest) : 'pending',
+      state: decided.state,
+      decided_at: decided.at,
     };
   });
-  const accuracy = new Map<Address, { root: Address; decided: number; passed: number }>();
+  // Every decision on every patch a test was run on, a set struck since among them, each with its author and when.
+  const decisions: HiddenTestDecision[] = [];
   for (const t of tests) {
     const view = pl.fold.byHash.get(t.piece)!;
     for (const digest of new Set(t.runs.map((r) => r.digest))) {
-      const outcome = decide(pl.fold, t.runs, digest);
+      const { state: outcome, at: when } = decide(pl.fold, t.runs, digest);
       const author = patchAt(view, digest)?.root;
-      if (outcome === 'pending' || !author) continue;
-      const a = accuracy.get(author) ?? { root: author, decided: 0, passed: 0 };
-      a.decided += 1;
-      if (outcome === 'passed') a.passed += 1;
-      accuracy.set(author, a);
+      if (outcome === 'pending' || !author || !when) continue;
+      decisions.push({ piece: t.piece, digest, author, outcome, at: when });
     }
   }
+  const accuracy = accuracyAt(decisions, null);
   const unrevealed = [...kept.commitments.values()].filter((c) => !c.revealed).length;
   const done = settled(pl, at);
   return {
@@ -280,8 +298,28 @@ export function hiddenTestsOf(pl: ProblemLayer, at: string): HiddenTestsView {
       missed: tests.filter((t) => t.state === 'missed').length,
     },
     tests,
-    accuracy: [...accuracy.values()],
+    decisions,
+    accuracy,
   };
+}
+
+/**
+ * Each author's accuracy over the decisions made at or before `at`, or over all of them where `at` is null: of the
+ * patches it authored whose hidden test was decided, how many passed (QX-26 section 4, Accuracy).
+ */
+export function accuracyAt(
+  decisions: readonly HiddenTestDecision[],
+  at: string | null,
+): { root: Address; decided: number; passed: number }[] {
+  const by = new Map<Address, { root: Address; decided: number; passed: number }>();
+  for (const d of decisions) {
+    if (at !== null && d.at > at) continue;
+    const a = by.get(d.author) ?? { root: d.author, decided: 0, passed: 0 };
+    a.decided += 1;
+    if (d.outcome === 'passed') a.passed += 1;
+    by.set(d.author, a);
+  }
+  return [...by.values()];
 }
 
 /** Each piece's word in the state route: null where nothing is revealed on it, else where its test stands. */

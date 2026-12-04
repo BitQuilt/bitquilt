@@ -44,7 +44,7 @@ export interface Route {
    * Asked before any method: `problem`, that the problem the path names is held here; `coin`, that this tracker
    * carries the coin. Each answers 404 where it does not hold.
    */
-  guard?: 'problem' | 'coin';
+  guard?: 'problem' | 'coin' | 'pay';
   GET?: Handler;
   POST?: Handler;
   PUT?: Handler;

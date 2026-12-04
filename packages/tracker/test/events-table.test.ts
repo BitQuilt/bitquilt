@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CORE_EVENT_TYPES } from '@bitquilt/core';
 import { identityDoor, problemDoor, roomDoor } from '../src/admit.js';
 import { COIN_EVENTS } from '../src/coin.js';
+import { PAY_EVENTS } from '../src/pay.js';
 
 /**
  * PROTOCOL.md, Events, held to the door. Its table gives the types the extensions add, the log each goes to and where
@@ -87,7 +88,7 @@ function docComment(path: string, declaration: string): string {
     .trim();
 }
 
-type Log = 'problem' | 'identity' | 'coin' | 'room';
+type Log = 'problem' | 'identity' | 'coin' | 'pay' | 'room';
 
 /** A row of PROTOCOL.md's Events table: its types, its log, and its Rules cell as a citation. */
 interface Row {
@@ -118,6 +119,7 @@ const DOOR: Record<Log, string[]> = {
   problem: Object.keys(problemDoor),
   identity: Object.keys(identityDoor),
   coin: [...COIN_EVENTS],
+  pay: [...PAY_EVENTS],
   room: Object.keys(roomDoor),
 };
 
@@ -126,10 +128,12 @@ function doorCitations(): Record<Log, Map<string, string | null>> {
   const fromRows = (map: string) =>
     new Map([...rowComments('packages/tracker/src/admit.ts', map)].map(([t, c]) => [t, firstCitation(c)]));
   const coin = firstCitation(docComment('packages/tracker/src/coin.ts', 'export const COIN_EVENTS'));
+  const pay = firstCitation(docComment('packages/tracker/src/pay.ts', 'export const PAY_EVENTS'));
   return {
     problem: fromRows('problemDoor'),
     identity: fromRows('identityDoor'),
     coin: new Map(DOOR.coin.map((t) => [t, coin])),
+    pay: new Map(DOOR.pay.map((t) => [t, pay])),
     room: fromRows('roomDoor'),
   };
 }
@@ -169,6 +173,7 @@ describe('PROTOCOL.md, Events, held to the door', () => {
     expect([...rowComments('packages/tracker/src/admit.ts', 'identityDoor').keys()]).toEqual(DOOR.identity);
     expect([...rowComments('packages/tracker/src/admit.ts', 'roomDoor').keys()]).toEqual(DOOR.room);
     expect(CITED.coin.get('pay')).toBe('QX-17 section 2');
+    expect(CITED.pay.get('offer')).toBe('QX-27 section 2');
   });
 
   it("names in each row's Rules where the door's comment says each of its types' rule is written", () => {

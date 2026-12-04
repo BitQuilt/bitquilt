@@ -59,7 +59,13 @@ const coin = {
 };
 const limits = { keyPerHour: 1000, ipPerHour: 10000 };
 const plain = boot('2026-11-07T12:00:00Z', { limits });
-const coined = boot('2026-11-07T12:00:00Z', { limits, coin });
+/** The pay's parameters (QX-27): the tracker with the coin keeps the pay too, so its routes are listed there. */
+const pay = {
+  payer: '0x00000000000000000000000000000000000000Aa' as const,
+  currency: 'usd' as const,
+  unit: 'cent' as const,
+};
+const coined = boot('2026-11-07T12:00:00Z', { limits, coin, pay });
 const asked = `key=${addr(A)}&model=anthropic/claude`;
 
 /** A table row's cells, trimmed. */
@@ -172,9 +178,10 @@ describe("PROTOCOL.md, the tracker's route table", () => {
         expect(r.answers.includes('unlisted'), `${p} says unlisted as its row is`).toBe(row.listed === false);
         expect(listed.coined.includes(p), `${p} is listed as its row says`).toBe(row.listed !== false);
         expect(listed.plain.includes(p), `${p} is listed without the coin as its row says`).toBe(
-          row.listed !== false && row.guard !== 'coin',
+          row.listed !== false && row.guard !== 'coin' && row.guard !== 'pay',
         );
         if (row.guard === 'coin') expect(r.answers, `${p} is listed only with the coin`).toContain('QX-17');
+        if (row.guard === 'pay') expect(r.answers, `${p} is listed only with the pay`).toContain('QX-27');
         if (row.listed === false)
           expect((await answer(plain.base, 'GET', filled(p))).status, `${p} is answered`).toBe(200);
       }
