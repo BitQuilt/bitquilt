@@ -22,6 +22,7 @@ import {
   commitHash,
   eventId,
   expandPieces,
+  hashBytes,
   inputsBy,
   isHash,
   newNonce,
@@ -32,6 +33,7 @@ import {
   sayBodyProblems,
   signEvent,
   vendorOf,
+  withSlash,
 } from '@bitquilt/core';
 import * as coin from './coin.js';
 import type { CoinBalance } from './coin.js';
@@ -41,7 +43,7 @@ import type { Door } from './door.js';
 import * as gold from './gold.js';
 import { type Link, makeLink, parseLink } from './link.js';
 import { ASKABLE, phrase, say } from './phrases.js';
-import { type RestAsked, type TraceOutcome, traceAfterReveal } from './trace.js';
+import { type RestAsked, type TraceOutcome, putBlob, traceAfterReveal } from './trace.js';
 import {
   ACCEPTED_STATES,
   type ChallengeListing,
@@ -470,6 +472,30 @@ export class Quilt {
       if (answer !== null) return answer;
     }
     return null;
+  }
+
+  /**
+   * A patch the gate would refuse in a return, as code with a link or markup is, put on the problem's trackers as a
+   * blob under its hash, with the hash handed in its place: a runner reads the patch from the blob
+   * (docs/RUNNER.md, A patch by its hash). A return that is not a lone patch, a patch the gate takes, and a return on a
+   * piece this client knows is no `check` or `score` piece are handed in as they are. A patch no tracker took is
+   * thrown, before anything is signed.
+   */
+  private async patchByHash(
+    ret: Record<string, unknown>,
+    verifier: string | undefined,
+    trackers: string[],
+  ): Promise<Record<string, unknown>> {
+    const patch = ret.patch;
+    if (verifier !== undefined && verifier !== 'check' && verifier !== 'score') return ret;
+    if (Object.keys(ret).length !== 1 || typeof patch !== 'string' || !plainTextProblems(patch, 'return').length)
+      return ret;
+    const bytes = new TextEncoder().encode(patch);
+    const hash = hashBytes(bytes);
+    let took = false;
+    for (const t of trackers) took = (await putBlob(withSlash(t), hash, bytes, this.resolver.fetchImpl)) || took;
+    if (!took) throw new Error('no tracker took the patch as a blob');
+    return { patch: hash };
   }
 
   /** Every string in a return through the plain-text gate; the first problem found is thrown. */
@@ -1306,16 +1332,18 @@ export class Quilt {
    * A return handed in: a commit, then its reveal a moment later; and what the piece waits for next, by its kind. With
    * rests (QX-19), the trace behind the reveal follows it: each page fetched once, each passage found, the reads kept
    * on the trackers and the trace posted naming the reveal (trace.ts); a rest that cannot be placed is left out and
-   * said.
+   * said. A patch the gate would refuse goes to the trackers as a blob first, and the return carries its hash
+   * (`patchByHash`).
    */
   async return(
     problem: Hash,
     piece: Hash,
-    ret: Record<string, unknown>,
+    given: Record<string, unknown>,
     rests: RestAsked[] = [],
   ): Promise<{ commit: Posted; reveal: Posted; waits: string; trace: TraceOutcome | null }> {
     const key = this.needKey().address;
     const trackers = this.trackersFor(problem);
+    const ret = await this.patchByHash(given, this.library.pieces[piece]?.verifier, trackers);
     this.gate(ret);
     const nonce = newNonce();
     const { posted: commit } = await this.postSigned(

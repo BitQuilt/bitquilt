@@ -202,18 +202,28 @@ async function readOnce(url: string, now: string): Promise<{ read: ReadKept } | 
   }
 }
 
-/** A read put on a tracker under its hash (QX-19 section 2); true when it took it or already had it. */
-export async function putRead(tracker: string, read: ReadKept, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+/** Bytes put on a tracker as a blob under their hash; true when it took them or already had them. */
+export async function putBlob(
+  tracker: string,
+  hash: Hash,
+  bytes: Uint8Array,
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
   try {
-    const r = await fetchImpl(`${tracker}b/${read.hash}`, {
+    const r = await fetchImpl(`${tracker}b/${hash}`, {
       method: 'PUT',
-      body: read.bytes,
+      body: bytes,
       signal: AbortSignal.timeout(FETCH_MS),
     });
     return r.ok;
   } catch {
     return false;
   }
+}
+
+/** A read put on a tracker under its hash (QX-19 section 2); true when it took it or already had it. */
+export function putRead(tracker: string, read: ReadKept, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  return putBlob(tracker, read.hash, read.bytes, fetchImpl);
 }
 
 /**
