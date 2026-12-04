@@ -12,7 +12,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -56,6 +56,11 @@ export interface PrepareOptions {
   patch: unknown;
   /** The check file's path in the workspace, already held to `checkPathProblem`. */
   file: string;
+  /**
+   * A file laid over the tree after the check, as a hidden test is at the path its reveal names
+   * (docs/ext/QX-26.md section 3), made a program. A path that leaves the tree, or a link on its way, does not apply.
+   */
+  extra?: { file: string; bytes: Uint8Array };
 }
 
 /** Git with no prompt for a password, and no repository found above `ceiling`. */
@@ -168,6 +173,15 @@ export async function prepare(o: PrepareOptions): Promise<Prepared> {
     if (applied && checkThere) {
       await rm(join(dir, part), { recursive: true, force: true });
       await extract(cache, commit, dir, [part]);
+    }
+    if (applied && o.extra) {
+      const at = o.extra.file;
+      if (checkPathProblem(at) || linkOnTheWay(dir, at)) applied = false;
+      else {
+        await mkdir(dirname(join(dir, at)), { recursive: true });
+        await writeFile(join(dir, at), o.extra.bytes);
+        await chmod(join(dir, at), 0o755);
+      }
     }
     return { dir, commit, applied, checkThere, close };
   } catch (e) {

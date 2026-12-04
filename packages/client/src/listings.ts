@@ -127,6 +127,11 @@ export interface LayerPiece extends Omit<KindWords, 'kind' | 'strength'> {
   /** A square whose accepting set agreed with the owner's gold. */
   verified?: boolean;
   /**
+   * QX-26: the piece's hidden test, null or absent where none is revealed on it, else pending, passed or missed.
+   * Absent from a tracker older than 4 December 2026.
+   */
+  hidden_test?: string | null;
+  /**
    * QX-16: whether an accepting set stands on the piece with its window open at the tracker's now, where a reveal of
    * the gold is taken, a challenge open on it or not. Absent from a tracker older than 7 November 2026.
    */

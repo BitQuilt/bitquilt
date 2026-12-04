@@ -51,15 +51,23 @@ function quiltMethods(): Map<string, ts.Block> {
 
 describe('the Door', () => {
   it('goes to the files its header and AGENTS.md name, and to no other', () => {
-    expect(taking).toEqual(['coin.ts', 'gold.ts', 'propose.ts', 'sharpen.ts', 'stake.ts', 'trace.ts']);
+    expect(taking).toEqual([
+      'coin.ts',
+      'gold.ts',
+      'hidden-tests.ts',
+      'propose.ts',
+      'sharpen.ts',
+      'stake.ts',
+      'trace.ts',
+    ]);
     const header = readFileSync(join(src, 'door.ts'), 'utf8');
-    expect(named(header.slice(0, header.indexOf(': ')), /\((\w+\.ts)\)/g)).toEqual(taking);
+    expect(named(header.slice(0, header.indexOf(': ')), /\(([\w-]+\.ts)\)/g)).toEqual(taking);
     const agents = readFileSync(join(here, '..', '..', '..', 'AGENTS.md'), 'utf8');
     // The client's paragraph says it in one sentence, and door.ts's row of the map says it again.
     const clause = agents.slice(0, agents.indexOf('through the `Door` in `door.ts`'));
-    expect(named(clause.slice(clause.lastIndexOf('. ')), /`(\w+\.ts)`/g)).toEqual(taking);
+    expect(named(clause.slice(clause.lastIndexOf('. ')), /`([\w-]+\.ts)`/g)).toEqual(taking);
     const row = agents.split('\n').find((line) => line.startsWith('| `src/door.ts` |')) ?? '';
-    expect(named(row.split(' | ')[1] ?? '', /`(\w+\.ts)`/g)).toEqual(taking);
+    expect(named(row.split(' | ')[1] ?? '', /`([\w-]+\.ts)`/g)).toEqual(taking);
   });
 
   it('leaves the Quilt a one-line method of the same name for each act a caller reaches through it', () => {
@@ -69,10 +77,13 @@ describe('the Door', () => {
     expect(kept).toEqual(
       expect.arrayContaining([
         'commitGold',
+        'commitHiddenTests',
         'freeze',
         'pay',
         'propose',
         'revealGold',
+        'revealHiddenTest',
+        'revealTestsDue',
         'sharpen',
         'sharpenDue',
         'stakeRule',

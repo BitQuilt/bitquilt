@@ -41,6 +41,7 @@ import { type Config, type Identity, createKey, loadKey, wordsDue } from './conf
 import { draftEnvelope, patternProblems, patternProblemsText } from './pattern.js';
 import type { Door } from './door.js';
 import * as gold from './gold.js';
+import * as hidden from './hidden-tests.js';
 import { type Link, makeLink, parseLink } from './link.js';
 import { ASKABLE, phrase, say } from './phrases.js';
 import { type RestAsked, type TraceOutcome, putBlob, traceAfterReveal } from './trace.js';
@@ -1987,5 +1988,23 @@ export class Quilt {
    */
   revealDue(post = true): Promise<gold.Revealed[]> {
     return gold.revealDue(this.door, post);
+  }
+
+  // The owner's hidden tests (QX-26): tests kept back from a code piece, committed blind before the work and revealed
+  // piece by piece once a patch makes the square. The tests and nonces live in the library (hidden-tests.ts).
+
+  /** The owner's hidden tests on a problem, by piece name, committed blind (hidden-tests.ts, `commitHiddenTests`). */
+  commitHiddenTests(problem: Hash, tests: Record<string, hidden.TestGiven>): Promise<{ pieces: number }> {
+    return hidden.commitHiddenTests(this.door, problem, tests);
+  }
+
+  /** The owner's reveal of the test kept on a piece, its bytes put first (hidden-tests.ts, `revealHiddenTest`). */
+  revealHiddenTest(problem: Hash, piece: Hash): Promise<Posted & { id: Hash; name: string }> {
+    return hidden.revealHiddenTest(this.door, problem, piece, this.resolver.fetchImpl);
+  }
+
+  /** The tests due revealed, or with `post` false listed with nothing posted (hidden-tests.ts, `revealTestsDue`). */
+  revealTestsDue(post = true): Promise<hidden.TestRevealed[]> {
+    return hidden.revealTestsDue(this.door, post, this.resolver.fetchImpl);
   }
 }

@@ -8,6 +8,8 @@ For each problem it serves, a pass reads the problem as the first tracker that a
 
 From that state it runs every patch its root could still count for, the oldest reveal first (`due`): none on a problem its root owns, none its own root revealed, none it ran before, and nothing on a piece already accepted. A `score` piece waits: how its check reports a score is a rule to write first.
 
+Then it runs the owner's hidden tests ([QX-26](ext/QX-26.md) section 3). A tracker lists the tests revealed on a problem at `GET /p/<hash>/hidden-tests`, and the runner runs each still pending on an accepted patch its own fold holds, by the same rules: none on its own problem, none on a patch its root authored, none it ran before (`dueTests`). The test's bytes come from a tracker as a blob held to its hash, and are laid at the path the reveal names, after the owner's check, and run in its place. A test whose bytes no tracker holds yet is left for the next pass.
+
 ## Who works a code piece
 
 A `check` piece asks the shell, and `next` hands a piece only to a client that says it can do what the piece asks (CORE.md section 7). Claude Code or Codex with the connector, with its person there, can: it clones the repository at `base`, works there, and hands back the diff. A hosted address says it can do `web` alone, and a run while away leaves the shell out, since it is offered Quilt's tools alone and a run nobody watches never runs a stranger's code (`loadConfig` in `packages/client/src/config.ts`). Neither is handed a code piece.
@@ -37,10 +39,12 @@ The plain-text gate runs over every string in a return and refuses a link or mar
 
 ## What it posts
 
-A `run` signed by the runner's own key: `{ digest, exit, image, host, by }`, where `by` says a program and not a model, `runner/bitquilt-runner`, with `shell`. The exit is the check's own, or:
+A `run` signed by the runner's own key: `{ digest, exit, image, host, by }`, where `by` says a program and not a model, `runner/bitquilt-runner`, with `shell`; for a hidden test, a `hidden_test_run`, `{ reveal, digest, exit, image, host, by }`. The exit is the check's own, or:
 
 - 124 for a check stopped at its time bound, as `timeout` says it;
 - 1 for a patch that does not apply at `base`, or a blob longer than `patch_max`, whose check never ran.
+
+A hidden test is run only on a patch that already made its square, so where its tree cannot be made, nothing is posted, and the pass says why.
 
 A run with an exit other than 0 is kept and completes nothing (CORE.md section 4). Nothing is posted for a check file that is not at `base` or whose path leaves the workspace, which is the owner's to mend; nor for a failure of the runner's own, a fetch, a blob no tracker holds yet, or Docker's, exit 125, such as an image it cannot pull. The pass says each, and the next pass tries again.
 
@@ -72,6 +76,7 @@ Each pass prints one line of JSON: the runner's address, the runs it made with t
 ## Tests
 
 - `packages/runner/test/runner.test.ts`: against a tracker of its own, two runners from unrelated roots make a `check` piece's square, a runner runs a patch once and none of its own root's, a patch that rewrites the check fails the owner's, a patch that does not apply is a failing run, a return that is not `{ patch }` is never run, a patch carried by its hash runs once a tracker holds the blob, and a check file not at `base` is left.
+- `packages/runner/test/hidden.test.ts`: against a tracker of its own, each runner runs the owner's revealed tests on the accepted patches, two runs pass one square and miss another, a test whose bytes are not there yet is left, and a runner runs a test once and none on its own work or problem.
 - `packages/runner/test/workspace.test.ts`: the tree, the check laid over it, the links, and the cache.
 - `packages/runner/test/sandbox.test.ts`: the container's arguments, and where Docker is present, real checks: an exit, a check stopped at its bound, and no network.
 - `packages/runner/test/env.test.ts`: the environment.

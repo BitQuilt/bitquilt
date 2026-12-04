@@ -42,6 +42,13 @@
  *                                                         gold is due (its window open and not yet revealed), as each
  *                                                         `quilt away` turn does before its agent
  *   quilt gold due                                        the pieces whose gold is due, with nothing posted
+ *   quilt tests commit <problem> <tests.json>             the owner's hidden tests (QX-26): piece names to the path
+ *                                                         each test is laid at and the file it is read from,
+ *                                                         { "<piece>": { "file", "from" } }, committed blind
+ *   quilt tests reveal [<problem> <piece>]                the owner's reveal of the test committed on a piece, its
+ *                                                         bytes put first; with no piece, every piece whose test is
+ *                                                         due, as each `quilt away` turn does
+ *   quilt tests due                                       the pieces whose hidden test is due, with nothing posted
  *   quilt sharpen [<problem>]                             the owner's sharpening of a brief two grounded readings read
  *                                                         apart (QX-19), the sentence from the agent CLI on this
  *                                                         machine; every owned problem, or one
@@ -184,6 +191,37 @@ async function main(): Promise<void> {
     case 'redeem': {
       console.log(
         JSON.stringify(await make().redeem(Number(args[1]), args[2] ? (args[2] as `0x${string}`) : undefined), null, 2),
+      );
+      return;
+    }
+    case 'tests': {
+      if (args[1] === 'commit') {
+        const file = JSON.parse(readFileSync(args[3] ?? '', 'utf8')) as Record<string, { file: string; from: string }>;
+        const tests: Record<string, { file: string; text: string }> = {};
+        for (const [name, t] of Object.entries(file))
+          tests[name] = { file: t.file, text: readFileSync(t.from, 'utf8') };
+        console.log(JSON.stringify(await make().commitHiddenTests(args[2] as `sha256:${string}`, tests), null, 2));
+        return;
+      }
+      if (args[1] === 'due') {
+        console.log(JSON.stringify(await make().revealTestsDue(false), null, 2));
+        return;
+      }
+      if (args[1] !== 'reveal') {
+        log('tests: commit, reveal and due are the subcommands');
+        process.exit(2);
+      }
+      // No piece named: every piece whose test is due, as the away turn reveals them.
+      if (!args[2]) {
+        console.log(JSON.stringify(await make().revealTestsDue(), null, 2));
+        return;
+      }
+      console.log(
+        JSON.stringify(
+          await make().revealHiddenTest(args[2] as `sha256:${string}`, args[3] as `sha256:${string}`),
+          null,
+          2,
+        ),
       );
       return;
     }
