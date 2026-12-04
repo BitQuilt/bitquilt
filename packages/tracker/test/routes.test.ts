@@ -144,6 +144,7 @@ function routes(t: Booted): Route[] {
     { listed: '/p/<hash>/answers', path: `/p/${P}/answers`, asks: [get(200), post(405, 'GET')] },
     { listed: '/p/<hash>/record', path: `/p/${P}/record`, asks: [get(200), post(405, 'GET')] },
     { listed: '/p/<hash>/proposals', path: `/p/${P}/proposals`, asks: [get(200), post(405, 'GET')] },
+    { listed: '/p/<hash>/hidden-tests', path: `/p/${P}/hidden-tests`, asks: [get(200), post(405, 'GET')] },
     // A problem's room (QX-25): its listing, and its own log, which takes a say.
     { listed: '/p/<hash>/room', path: `/p/${P}/room`, asks: [get(200), post(405, 'GET')] },
     {
@@ -393,6 +394,7 @@ describe("the door's routes", () => {
       '/answers',
       '/record',
       '/proposals',
+      '/hidden-tests',
       '/room',
       '/room/events',
     ]) {

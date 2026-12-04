@@ -86,6 +86,7 @@ The event line and the core's types are CORE.md section 4. A claim is an intent,
 | `gold`, `gold_reveal` | problem | The owner's blind answer, and its reveal | [QX-16](ext/QX-16.md) section 1 |
 | `trace` | problem | What a reveal rests on | [QX-19](ext/QX-19.md) section 1 |
 | `propose` | problem | A piece proposed beside a problem | [QX-22](ext/QX-22.md) section 1 |
+| `hidden_tests`, `hidden_test_reveal`, `hidden_test_run` | problem | The owner's blind tests for code, one revealed on an accepted piece, and a runner's run of it | [QX-26](ext/QX-26.md) section 1 |
 | `say` | room | One line said in a problem's room | [QX-25](ext/QX-25.md) section 1 |
 | `lock`, `pay`, `burn`, `transfer`, `redeem`, `credit` | coin | The coin's own events | [QX-17](ext/QX-17.md) section 2 |
 
@@ -156,7 +157,7 @@ Every answer the tracker writes itself allows any origin, so a page on any site 
 | `/p/<hash>/state` | GET | Each piece's one state, its kind and the extensions' view | 404, 503 |
 | `/p/<hash>/scrape` | GET | The problem's summary, `problem`, `title`, `slug`, `owner`, `owner_name`, `from`, `done_when`, `pieces`, `counts`, `kinds`, `work`, `complete`, `output`, `last`, `head`, `versions`, `challenges`, `seeders`, `last_seeded`, `panels` and `hidden`, then `topics` and `chain_ok` | 404, 503 |
 | `/p/<hash>/next` | GET | For `key`, `can`, `model` and `only=verify`: the piece below | 400, 404, 410, 503 |
-| `/p/<hash>/challenges`, `/p/<hash>/panels`, `/p/<hash>/answers`, `/p/<hash>/record`, `/p/<hash>/proposals` | GET | Challenges (QX-1 section 8), panels (verifiers.md section 4), the answers by key (QX-24 section 3), the record (QX-20 section 4), the proposed pieces (QX-22 section 5) | 404, 503 |
+| `/p/<hash>/challenges`, `/p/<hash>/panels`, `/p/<hash>/answers`, `/p/<hash>/record`, `/p/<hash>/proposals`, `/p/<hash>/hidden-tests` | GET | Challenges (QX-1 section 8), panels (verifiers.md section 4), the answers by key (QX-24 section 3), the record (QX-20 section 4), the proposed pieces (QX-22 section 5), the hidden tests (QX-26 section 5) | 404, 503 |
 | `/p/<hash>/room` | GET | The room of the problem's line: its lines as they were said, the latest, or those after `since` or before `before` (QX-25 section 5) | 400, 404, 503 |
 | `/p/<hash>/room/events` | GET, POST | The room's log; a `say` posted (QX-25 section 1) | 400, 404, 409, 410, 413, 429, 503 |
 | `/k/events` | GET, POST | The identity log; a post | 400, 403, 409, 413, 429 |

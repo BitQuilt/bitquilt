@@ -53,6 +53,7 @@ import {
   index,
   named,
   panelsOf,
+  hiddenTestsAt,
   proposalsOf,
   recordOf,
   scrape,
@@ -465,6 +466,12 @@ export function createTracker(options: TrackerOptions): Tracker {
       path: '/p/<hash>/proposals',
       guard: 'problem',
       GET: ({ res, hash }) => json(res, 200, proposalsOf(cx, hash!)),
+      otherwise: 405,
+    },
+    {
+      path: '/p/<hash>/hidden-tests',
+      guard: 'problem',
+      GET: ({ res, hash }) => json(res, 200, hiddenTestsAt(cx, hash!)),
       otherwise: 405,
     },
     // A problem's room (QX-25): the lines said beside it, and the room's own log, which a post of a say is added to.
