@@ -12,7 +12,8 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { hashText } from '@bitquilt/core';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { StripeDoor } from '../src/door.js';
 import { stripeDoor } from '../src/stripe.js';
 import { WEBHOOK_SECRET, stripeSignature } from './helpers.js';
 
@@ -73,7 +74,11 @@ async function api(method: string, path: string, params: Record<string, string> 
 }
 
 describe.skipIf(!KEY)('the door against the BitQuilt sandbox (PAYER.md, Stripe)', () => {
-  const door = stripeDoor({ key: KEY ?? '', webhookSecret: WEBHOOK_SECRET });
+  // vitest reads a skipped block's body to list its tests, so the door is built only once the block runs.
+  let door: StripeDoor;
+  beforeAll(() => {
+    door = stripeDoor({ key: KEY!, webhookSecret: WEBHOOK_SECRET });
+  });
   const tag = randomBytes(6).toString('hex');
 
   it('makes a Checkout Session and reads it back', { timeout: 60_000 }, async () => {
