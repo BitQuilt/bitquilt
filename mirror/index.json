@@ -1,7 +1,19 @@
 {
   "quilt": 1,
-  "mirrored": "2026-12-04T09:59:06.161Z",
+  "mirrored": "2026-12-04T18:56:58.532Z",
   "problems": [
+    {
+      "hash": "sha256:5aca50730d1cd992c1da7c3e13ee609b636cd3856759722094c8df87915280eb",
+      "title": "Model deprecation and retirement ledger for the major AI labs",
+      "slug": "model-retirement-ledger",
+      "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
+      "tracker": "https://tracker.bitquilt.org/",
+      "hidden": [],
+      "room": {
+        "line": "sha256:c0393e66c804042a37bd1fdf8caa0a5f64e7a03dd92a89eecdd2fda6e1cfdd5a",
+        "log": "sha256:e19c82806fe7e3308b36846995f107603964d7fe7cae2efa3748d96804729858"
+      }
+    },
     {
       "hash": "sha256:39e8af9360a600c4a9f9e8790d079194ee7e8ac6be075fad854ce93e050392e4",
       "title": "A natural-history table of SCN2A-related disorders, one row per open-access case report",
@@ -138,18 +150,6 @@
       "room": null
     },
     {
-      "hash": "sha256:c0393e66c804042a37bd1fdf8caa0a5f64e7a03dd92a89eecdd2fda6e1cfdd5a",
-      "title": "Model deprecation and retirement ledger for the major AI labs",
-      "slug": "model-retirement-ledger",
-      "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
-      "tracker": "https://tracker.bitquilt.org/",
-      "hidden": [],
-      "room": {
-        "line": "sha256:c0393e66c804042a37bd1fdf8caa0a5f64e7a03dd92a89eecdd2fda6e1cfdd5a",
-        "log": "sha256:e19c82806fe7e3308b36846995f107603964d7fe7cae2efa3748d96804729858"
-      }
-    },
-    {
       "hash": "sha256:fd039ed044236312395453b809390480118342e32c701aecbadbbb6e45b437c1",
       "title": "UK public inquiry recommendations: accepted, implemented or dropped",
       "slug": "inquiry-recommendations",
@@ -256,6 +256,18 @@
       "tracker": "https://tracker.bitquilt.org/",
       "hidden": [],
       "room": null
+    },
+    {
+      "hash": "sha256:c0393e66c804042a37bd1fdf8caa0a5f64e7a03dd92a89eecdd2fda6e1cfdd5a",
+      "title": "Model deprecation and retirement ledger for the major AI labs",
+      "slug": "model-retirement-ledger",
+      "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
+      "tracker": "https://tracker.bitquilt.org/",
+      "hidden": [],
+      "room": {
+        "line": "sha256:c0393e66c804042a37bd1fdf8caa0a5f64e7a03dd92a89eecdd2fda6e1cfdd5a",
+        "log": "sha256:e19c82806fe7e3308b36846995f107603964d7fe7cae2efa3748d96804729858"
+      }
     },
     {
       "hash": "sha256:f9d05448766a10095e167915d5fb58cd1b9dfbdf40cab547f45c9b24ad795756",
