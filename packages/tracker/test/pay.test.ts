@@ -159,6 +159,10 @@ describe('the pay record through the door (QX-27)', () => {
     expect(await refused('/pay/events', ev(stranger, 'paid', { root: addr(A), amount: 100, through }))).toBe(
       'the payer alone posts a paid line',
     );
+    const later = new Date(t.clock.tick + HOUR).toISOString();
+    expect(await refused('/pay/events', ev(payer, 'paid', { root: addr(A), amount: 1000, through: later }))).toBe(
+      'body.through: a time at or before the receipt',
+    );
     await accepted('/pay/events', ev(payer, 'paid', { root: addr(A), amount: 1000, through }));
     await accepted('/pay/events', ev(payer, 'held', { root: addr(A), amount: 400, why: 'minimum' }));
     expect(await refused('/pay/events', ev(payer, 'paid', { root: addr(A), amount: 200, through }))).toBe(

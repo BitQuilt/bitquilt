@@ -271,10 +271,12 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
     if (s.status === 'earned') rootOf(s.root).earned += s.amount;
     else if (s.status === 'pending') rootOf(s.root).pending += s.amount;
 
-  const whyNotMoney = (event: Event): string | null => {
+  const whyNotMoney = (event: Event, at: string): string | null => {
     const refused = payEventRefusal(event);
     if (refused) return refused;
     if (lower(event.key) !== payer) return `the payer alone posts a ${event.type} line`;
+    if (event.type === 'paid' && (event.body.through as string) > at)
+      return 'body.through: a time at or before the receipt';
     const b = event.body as { root: string; amount: number };
     const r = roots.get(lower(b.root));
     const earned = r?.earned ?? 0;
@@ -284,9 +286,9 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
     if (event.type === 'held' && paid + b.amount > earned) return 'paid and held would come to more than earned';
     return null;
   };
-  for (const { receipt } of ordered) {
+  for (const { receipt, at } of ordered) {
     const e = receipt.event;
-    if ((e.type !== 'paid' && e.type !== 'held') || whyNotMoney(e)) continue;
+    if ((e.type !== 'paid' && e.type !== 'held') || whyNotMoney(e, at)) continue;
     const r = rootOf(e.body.root as string);
     if (e.type === 'paid') r.paid += e.body.amount as number;
     else {
@@ -305,7 +307,8 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
       roots: [...roots.values()],
     },
     admit(event) {
-      const why = event.type === 'offer' || event.type === 'exclude' ? whyNotTerms(event, now) : whyNotMoney(event);
+      const why =
+        event.type === 'offer' || event.type === 'exclude' ? whyNotTerms(event, now) : whyNotMoney(event, now);
       return why ? { ok: false, why } : { ok: true };
     },
   };
