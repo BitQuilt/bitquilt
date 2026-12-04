@@ -18,7 +18,8 @@
     "start": "tsx src/bin.ts"
   },
   "dependencies": {
-    "@bitquilt/core": "workspace:*"
+    "@bitquilt/core": "workspace:*",
+    "@vercel/sandbox": "^2.9.2"
   },
   "devDependencies": {
     "@bitquilt/tracker": "workspace:*"

@@ -193,17 +193,18 @@ The door out and the way back. `chain.ts` is the one file in the repository that
 
 ### `packages/runner` (`@bitquilt/runner`)
 
-The runner ([docs/RUNNER.md](docs/RUNNER.md)): it runs a `check` piece's check on each patch revealed on it, in a container with no network, and posts the run under its own root, so two runners from unrelated roots make the square. It reads a problem over a tracker's routes and reduces it with the core, so it takes no tracker's word for a state. The sandbox is handed to each pass (`Sandbox`), which a test replaces with `sh` on the machine. A runner runs untrusted code, so it runs on a machine that holds no other key. It imports the core only.
+The runner ([docs/RUNNER.md](docs/RUNNER.md)): it runs a `check` piece's check on each patch revealed on it, in a Docker container with no network or a Vercel microVM with its network denied, and posts the run under its own root, so two runners from unrelated roots make the square. It reads a problem over a tracker's routes and reduces it with the core, so it takes no tracker's word for a state. The sandbox is handed to each pass (`Sandbox`), which a test replaces with `sh` on the machine. A runner runs untrusted code: in Docker on its own machine, which therefore holds no other key, and on Vercel in a microVM of Vercel's. It imports the core, and Vercel's SDK in `vercel.ts` alone, loaded only when a check runs there (`packages/runner/test/tripwire.test.ts`).
 
 | File | What it holds | Carries out |
 | --- | --- | --- |
-| `src/bin.ts` | `bitquilt-runner`: a pass every so many seconds from the environment, each printed as one line of JSON | RUNNER.md, Running one |
+| `src/bin.ts` | `bitquilt-runner`: a pass every so many seconds from the environment, its checks in Docker or on Vercel, each printed as one line of JSON | RUNNER.md, Running one |
 | `src/due.ts` | The patches a root has still to run on a problem, oldest first: none on a problem it owns, none of its own, none it ran, nothing on a piece accepted; and the owner's hidden tests still pending on an accepted patch (`due`, `dueTests`, `HiddenTestListing`) | CORE.md section 6; QX-26 section 3; RUNNER.md, What it runs |
-| `src/env.ts` | What the runner reads from the environment, each name refused with the sentence that says it (`runnerEnv`, `DEFAULT_IMAGE`) | RUNNER.md, Running one |
-| `src/index.ts` | What the package exports: the pass, the patches due, the tree, the sandbox, the reads and the post | |
+| `src/env.ts` | What the runner reads from the environment, where a check runs with Vercel's credentials among it, each name refused with the sentence that says it (`runnerEnv`, `DEFAULT_IMAGE`, `SandboxChoice`) | RUNNER.md, Running one |
+| `src/index.ts` | What the package exports: the pass, the patches due, the tree, the two sandboxes, the reads and the post | |
 | `src/runner.ts` | One pass: each problem read and reduced, each patch due made a tree, run and posted as a signed run, a patch by its hash read from its blob, each hidden test due laid beside its patch and its run posted, and what was left and why (`runPass`, `NOT_APPLIED`, `RUNNER_BY`) | CORE.md sections 4 and 6; RUNNER.md, What it posts; RUNNER.md, A patch by its hash; QX-26 section 3 |
 | `src/sandbox.ts` | The container a check runs in, its arguments and its bounds, and a check stopped at its bound (`dockerArgs`, `dockerSandbox`, `LIMITS`, `TIMED_OUT`) | RUNNER.md, The sandbox |
 | `src/served.ts` | A problem as a tracker serves it, read into the reducer's input and held to its hashes, an envelope and a blob from the first tracker that holds each, the problems listed, a problem's hidden tests as listed, and a run posted (`servedInput`, `envelopeFrom`, `blobFrom`, `hiddenTestsFrom`, `listed`, `postTo`) | CORE.md section 6; PROTOCOL.md, Routes; QX-26 section 5 |
+| `src/vercel.ts` | The microVM a check runs in on Vercel: what it is made with, the tree written in as one archive, the check started with its output sent nowhere and waited on for its exit alone, and Vercel's SDK, loaded here alone (`vercelSandbox`, `createParams`, `vcpusFor`, `VERCEL_START`) | RUNNER.md, The sandbox |
 | `src/workspace.ts` | The tree a check runs in: the repository at `base` fetched once, the patch applied to a copy, the owner's check laid over it, a hidden test laid after it, and a link on their path refused (`prepare`, `checkPathProblem`, `checkPart`) | RUNNER.md, The tree; QX-26 section 3 |
 
 ### `scripts/`

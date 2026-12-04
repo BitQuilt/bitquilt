@@ -23,6 +23,25 @@ describe('the runner from the environment', () => {
     expect(() => runnerEnv({ ...base, QUILT_RUNNER_MAX: '0' })).toThrow(/QUILT_RUNNER_MAX/);
   });
 
+  it('runs checks in Docker unless told Vercel, and on Vercel asks for its token, team and project', () => {
+    expect(runnerEnv(base).sandbox).toEqual({ kind: 'docker' });
+    expect(() => runnerEnv({ ...base, QUILT_RUNNER_SANDBOX: 'kubernetes' })).toThrow(/QUILT_RUNNER_SANDBOX/);
+    const vercel = { ...base, QUILT_RUNNER_SANDBOX: 'vercel' };
+    expect(() => runnerEnv(vercel)).toThrow(/QUILT_RUNNER_VERCEL_TOKEN/);
+    expect(() => runnerEnv({ ...vercel, QUILT_RUNNER_VERCEL_TOKEN: 't' })).toThrow(/QUILT_RUNNER_VERCEL_TEAM/);
+    expect(() => runnerEnv({ ...vercel, QUILT_RUNNER_VERCEL_TOKEN: 't', QUILT_RUNNER_VERCEL_TEAM: 'team_1' })).toThrow(
+      /QUILT_RUNNER_VERCEL_PROJECT/,
+    );
+    const e = runnerEnv({
+      ...vercel,
+      QUILT_RUNNER_VERCEL_TOKEN: 't',
+      QUILT_RUNNER_VERCEL_TEAM: 'team_1',
+      QUILT_RUNNER_VERCEL_PROJECT: 'prj_1',
+    });
+    expect(e.sandbox).toEqual({ kind: 'vercel', token: 't', teamId: 'team_1', projectId: 'prj_1' });
+    expect(e.image).toBe('node24');
+  });
+
   it('takes the defaults where a name is unset', () => {
     const e = runnerEnv({ ...base, QUILT_RUNNER_KEY: `0x${KEY}` });
     expect(e.secret).toHaveLength(32);
