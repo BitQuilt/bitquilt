@@ -57,6 +57,7 @@ import {
 } from '@bitquilt/core';
 import { type CoinLockView, type CoinWord, COIN_LOG, coinEventRefusal } from './coin.js';
 import { hideBodyProblems } from './hide.js';
+import { admitHiddenTest } from './hidden-tests.js';
 import { Refusal, json } from './http.js';
 import type { PullDoor } from './peers.js';
 import { SAY_PER_HOUR, roomHeld } from './room.js';
@@ -674,6 +675,9 @@ export const problemDoor: Readonly<Record<string, ProblemCheck | null>> = {
   gold_reveal: checkGoldRevealEvent, // QX-16 section 1
   trace: checkTraceEvent, // QX-19 section 1
   propose: checkProposeEvent, // QX-22 section 1
+  hidden_tests: checkHiddenTestEvent, // QX-26 section 1
+  hidden_test_reveal: checkHiddenTestEvent, // QX-26 section 1
+  hidden_test_run: checkHiddenTestEvent, // QX-26 section 1
 };
 
 /**
@@ -979,6 +983,18 @@ function checkGoldRevealEvent({ layer }: Reads, event: Event, under: Hash): void
   const shape = goldRevealBodyProblems(event.body);
   if (shape.length) throw new Refusal(400, shape[0]!);
   const a = layer().admitGoldReveal(under, event.piece, event.key, event.body);
+  if (!a.ok) throw new Refusal(400, a.why);
+}
+
+/**
+ * The door for QX-26's hidden tests: the owner's commitments, the owner's reveal on an accepted piece inside its
+ * window, and a run of a revealed test on the accepted patch from a root unrelated to the owner and to the patch's
+ * author. The layer's rules are in hidden-tests.ts, asked of the event as it arrives.
+ */
+function checkHiddenTestEvent({ layer, now }: Reads, event: Event, under: Hash): void {
+  const pl = layer().problems.get(under);
+  if (!pl) throw new Refusal(404, 'no such problem here');
+  const a = admitHiddenTest(pl, event, now());
   if (!a.ok) throw new Refusal(400, a.why);
 }
 

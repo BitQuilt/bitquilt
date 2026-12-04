@@ -50,6 +50,7 @@ import { type Layer, refusedHere } from './challenge.js';
 import { type CoinFolded, type CoinLayer, type LogHead, COIN, COIN_LOG } from './coin.js';
 import { DAYS_MAX, daysFrom, funnel } from './counts.js';
 import { HIDE } from './hide.js';
+import { HIDDEN_TESTS, hiddenTestWords, hiddenTestsOf } from './hidden-tests.js';
 import { Refusal } from './http.js';
 import { PEER_PULL, PEER_PULL_EVERY_MS } from './peers.js';
 import { SAY_PER_HOUR } from './room.js';
@@ -111,6 +112,7 @@ export function wellKnown({ options, url, limits, stampNeeded, coinHome, coin, n
     // is the parameter, its floor.
     stake: { extension: STAKE, coin: coinHome(), ...(options.coin ? { burn_rate: coin()!.burnRateAt(now()) } : {}) },
     gold: { extension: GOLD },
+    hidden_tests: { extension: HIDDEN_TESTS },
     trace: { extension: TRACE, blob_max: BLOB_MAX },
     record: { extension: RECORD },
     propose: { extension: PROPOSE, piece_max: PROPOSED_MAX, why_max: PROPOSE_WHY_MAX },
@@ -284,6 +286,9 @@ export function state({ store, now, hidden, tracesOf }: Reads, hash: Hash, layer
   const at = now();
   const witnessed = witnessedReveals(store, hash);
   const traced = tracesOf(pl);
+  // QX-26 section 5: each piece's hidden test, where one is revealed, and the problem's commitments counted.
+  const tests = hiddenTestsOf(pl, at);
+  const testWords = hiddenTestWords(tests);
   return {
     problem: hash,
     now: at,
@@ -326,9 +331,11 @@ export function state({ store, now, hidden, tracesOf }: Reads, hash: Hash, layer
         record: t.record,
         // QX-23 section 2: where the state is `inherited`, the problem where the square stands and its state there.
         inherited: l.inherited,
+        hidden_test: testWords.get(v.piece.hash) ?? null,
       };
     }),
     gold: pl.goldCount,
+    hidden_tests: tests.counts,
     complete: pl.complete,
     output: s.output?.hash ?? null,
     record_output: recordOutput(pl)?.hash ?? null,
@@ -360,6 +367,11 @@ export function scrape(cx: Reads, hash: Hash) {
  * QX-20 section 4: the record document, once the layer calls the problem complete; its hash is the state's
  * `record_output`.
  */
+/** QX-26 section 5: a problem's hidden tests, each revealed test with its runs and where it stands, and accuracy. */
+export function hiddenTestsAt({ view, now }: Reads, hash: Hash) {
+  return { now: now(), ...hiddenTestsOf(view(hash)!, now()) };
+}
+
 export function recordOf({ view }: Reads, hash: Hash) {
   const pl = view(hash);
   const doc = pl ? recordOutput(pl) : null;
