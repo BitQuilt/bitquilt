@@ -460,10 +460,14 @@ export function acceptedText(
           lines.push(
             `${v.piece.name}${verified}${rests}, ${who(v.piece.hash, r.key, r.root)} returned: ${canonical(r.return)}`,
           );
-      else
+      else {
+        // A patch may be the hash of a blob holding the diff (docs/RUNNER.md, A patch by its hash).
+        const patch = v.accepting.patch.return.patch as string;
+        const what = isHash(patch) ? `a patch kept as the blob ${patch}` : `a patch of ${patch.length} characters`;
         lines.push(
-          `${v.piece.name}${verified}, ${who(v.piece.hash, v.accepting.patch.key, v.accepting.patch.root)} returned a patch of ${(v.accepting.patch.return.patch as string).length} characters, run by ${v.accepting.runs.map((r) => r.root).join(' and ')}`,
+          `${v.piece.name}${verified}, ${who(v.piece.hash, v.accepting.patch.key, v.accepting.patch.root)} returned ${what}, run by ${v.accepting.runs.map((r) => r.root).join(' and ')}`,
         );
+      }
       continue;
     }
     const l = over.get(v.piece.hash);

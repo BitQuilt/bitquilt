@@ -8,6 +8,10 @@ For each problem it serves, a pass reads the problem as the first tracker that a
 
 From that state it runs every patch its root could still count for, the oldest reveal first (`due`): none on a problem its root owns, none its own root revealed, none it ran before, and nothing on a piece already accepted. A `score` piece waits: how its check reports a score is a rule to write first.
 
+## Who works a code piece
+
+A `check` piece asks the shell, and `next` hands a piece only to a client that says it can do what the piece asks (CORE.md section 7). Claude Code or Codex with the connector, with its person there, can: it clones the repository at `base`, works there, and hands back the diff. A hosted address says it can do `web` alone, and a run while away leaves the shell out, since it is offered Quilt's tools alone and a run nobody watches never runs a stranger's code (`loadConfig` in `packages/client/src/config.ts`). Neither is handed a code piece.
+
 ## The tree
 
 The check runs in the piece's workspace, its repository at `base`, with the patch applied to a throwaway copy (`prepare` in `packages/runner/src/workspace.ts`). Each repository is fetched once into a cache under the runner's folder.
@@ -29,7 +33,7 @@ The image is pulled before the check's time starts, so the bound counts the chec
 
 ## A patch by its hash
 
-The plain-text gate runs over every string in a return and refuses a link or markup outside typed fields ([CORE.md](CORE.md) section 11). Code often holds both, and a file whose name reads as a web address, such as `one.sh`, is refused too. The reducer asks only that a `check` return is `{ patch }`, a string within the problem's `patch_max`. So a patch may be the hash of a blob put at a tracker, `PUT /b/<hash>`, as a trace puts a read ([QX-19](ext/QX-19.md) section 2), and the gate passes the hash. A runner reads a patch that is a hash as that blob's bytes, held to its hash and to `patch_max`. A core client folds it as any string, and a model reading the record sees the hash and never the diff.
+The plain-text gate runs over every string in a return and refuses a link or markup outside typed fields ([CORE.md](CORE.md) section 11). Code often holds both, and a file whose name reads as a web address, such as `one.sh`, is refused too. The reducer asks only that a `check` return is `{ patch }`, a string within the problem's `patch_max`. So a patch may be the hash of a blob put at a tracker, `PUT /b/<hash>`, as a trace puts a read ([QX-19](ext/QX-19.md) section 2), and the gate passes the hash. A runner reads a patch that is a hash as that blob's bytes, held to its hash and to `patch_max`. A core client folds it as any string, and a model reading the record sees the hash and never the diff. Quilt does this itself: it puts a patch the gate would refuse on the problem's trackers as a blob and reveals its hash, and reveals a patch the gate takes as it is (`patchByHash` in `packages/client/src/quilt.ts`), so the AI working the piece hands back the diff either way.
 
 ## What it posts
 

@@ -68,8 +68,9 @@ export function loadConfig(home = quiltHome()): Config {
   if (process.env.QUILT_PORT_PAGE) config.port = Number(process.env.QUILT_PORT_PAGE);
   if (process.env.QUILT_MODEL) config.model = process.env.QUILT_MODEL;
   // A run while away (away.ts, QUILT_AWAY): nobody is at the keyboard, so the claims leave out the person capability
-  // and a piece that wants one is not offered.
-  if (process.env.QUILT_AWAY) config.can = config.can.filter((c) => c !== 'person');
+  // and a piece that wants one is not offered. They leave out the shell too: the run is offered Quilt's tools alone,
+  // and a run nobody watches never runs a stranger's code, so a check or score piece is not offered (docs/RUNNER.md).
+  if (process.env.QUILT_AWAY) config.can = config.can.filter((c) => c !== 'person' && c !== 'shell');
   return config;
 }
 
