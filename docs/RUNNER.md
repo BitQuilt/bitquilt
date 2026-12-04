@@ -24,14 +24,25 @@ The check is the owner's. The check file and the folder it sits in come from the
 
 ## The sandbox
 
-The check runs in a Docker container (`dockerSandbox` in `packages/runner/src/sandbox.ts`):
+The check runs in one of two sandboxes, as `QUILT_RUNNER_SANDBOX` says: a Docker container on the runner's own machine, the default, or a microVM of Vercel's. In either, the check file is run as a program where it is one, and by `sh` where it is not, and its time bound starts once the sandbox and the tree are ready, so the bound counts the check and not the setting up.
+
+In Docker (`dockerSandbox` in `packages/runner/src/sandbox.ts`), the check runs:
 
 - in the piece's declared image, or `node:22-bookworm` where it declares none, which holds Node, Python, git and a compiler;
 - with no network, a read-only root, `/tmp` in memory, and the tree at `/work` as its one writable folder;
 - within bounds, 600 seconds, 2 GB of memory with no more swap, 2 CPUs and 512 processes unless `QUILT_RUNNER_LIMITS` says otherwise;
 - with no capabilities, no new privileges, and the runner's own unprivileged user.
 
-The image is pulled before the check's time starts, so the bound counts the check and not the download. The check file is run as a program where it is one, and by `sh` where it is not.
+The image is pulled before the check's time starts.
+
+On Vercel (`vercelSandbox` in `packages/runner/src/vercel.ts`), each run has a Firecracker microVM of its own, made for the run and stopped and deleted after it. The check runs:
+
+- in the piece's declared image, or Vercel's Node 24 runtime, `node24`, where it declares none; a stock runtime, `node22`, `node24`, `node26` or `python3.13`, is asked for by that name, and any other image is read from the Vercel project's container registry, where it has to be pushed first under the name the piece declares;
+- with its network denied from the start;
+- within the same time bound, with the VM's own memory, 2 GB for each vCPU: one vCPU for a bound of one CPU or less, else the even number at or above the bound, up to eight; the bound on processes is the VM's;
+- as the VM's own user, with the VM as the boundary.
+
+The tree is made on the runner's machine as for Docker, written into the VM as one archive that keeps a link as a link, and unpacked there. The check is started as the shell's child with its output sent nowhere, and the runner waits on its exit alone, so nothing a check prints reaches the runner; a wait the platform drops while the check runs is waited again.
 
 ## A patch by its hash
 
@@ -39,18 +50,18 @@ The plain-text gate runs over every string in a return and refuses a link or mar
 
 ## What it posts
 
-A `run` signed by the runner's own key: `{ digest, exit, image, host, by }`, where `by` says a program and not a model, `runner/bitquilt-runner`, with `shell`; for a hidden test, a `hidden_test_run`, `{ reveal, digest, exit, image, host, by }`. The exit is the check's own, or:
+A `run` signed by the runner's own key: `{ digest, exit, image, host, by }`, where `by` says a program and not a model, `runner/bitquilt-runner`, with `shell`; for a hidden test, a `hidden_test_run`, `{ reveal, digest, exit, image, host, by }`. `host` says what the check ran on: the runner's platform and architecture in Docker, such as `linux/x64`, and `vercel-sandbox/firecracker` on Vercel. The exit is the check's own, or:
 
 - 124 for a check stopped at its time bound, as `timeout` says it;
 - 1 for a patch that does not apply at `base`, or a blob longer than `patch_max`, whose check never ran.
 
 A hidden test is run only on a patch that already made its square, so where its tree cannot be made, nothing is posted, and the pass says why.
 
-A run with an exit other than 0 is kept and completes nothing (CORE.md section 4). Nothing is posted for a check file that is not at `base` or whose path leaves the workspace, which is the owner's to mend; nor for a failure of the runner's own, a fetch, a blob no tracker holds yet, or Docker's, exit 125, such as an image it cannot pull. The pass says each, and the next pass tries again.
+A run with an exit other than 0 is kept and completes nothing (CORE.md section 4). Nothing is posted for a check file that is not at `base` or whose path leaves the workspace, which is the owner's to mend; nor for a failure of the runner's own, a fetch, a blob no tracker holds yet, Docker's, exit 125, such as an image it cannot pull, or Vercel's, a VM not made, as for an image its registry does not hold, or a check lost before its bound. The pass says each, and the next pass tries again.
 
 ## Where it runs
 
-A runner runs untrusted code, so it runs on a machine that holds no other key: never on a tracker's host, which holds the secret the hosted keys are encrypted with (`QUILT_KEY_SECRET`). BitQuilt runs two runners under two roots on two machines. Anyone may run another: a run anyone can repeat is checked by repeating it, and a false one is challenged under [QX-1](ext/QX-1.md). A pass posts at most `QUILT_RUNNER_MAX` runs, and a door takes 120 posts from one key in an hour.
+A runner runs untrusted code. In Docker the code runs on the runner's own machine, so that machine holds no other key: never a tracker's host, which holds the secret the hosted keys are encrypted with (`QUILT_KEY_SECRET`). On Vercel the code runs in Vercel's microVM and not on the runner's machine, which still fetches each repository and applies each patch with git, and git runs nothing from either; so a runner on Vercel may run beside a tracker where it serves only problems whose repositories its operator trusts (`QUILT_RUNNER_PROBLEMS`), since a repository is the owner's to name. BitQuilt runs two runners under two roots, each with a key of its own. Anyone may run another: a run anyone can repeat is checked by repeating it, and a false one is challenged under [QX-1](ext/QX-1.md). A pass posts at most `QUILT_RUNNER_MAX` runs, and a door takes 120 posts from one key in an hour.
 
 ## Running one
 
@@ -61,7 +72,11 @@ A runner runs untrusted code, so it runs on a machine that holds no other key: n
 | `QUILT_RUNNER_KEY` | The runner's key, 64 hex characters, on the runner's machine and nowhere else |
 | `QUILT_RUNNER_TRACKERS` | The trackers it reads from and posts to, in order, comma separated |
 | `QUILT_RUNNER_PROBLEMS` | The problems it serves, by hash, comma separated; unset, every problem the first tracker lists |
-| `QUILT_RUNNER_IMAGE` | The image a check runs in where its piece declares none |
+| `QUILT_RUNNER_SANDBOX` | Where a check runs: `docker`, the default, or `vercel` |
+| `QUILT_RUNNER_VERCEL_TOKEN` | On Vercel, a token for the team the sandboxes run in, on the runner's machine and nowhere else |
+| `QUILT_RUNNER_VERCEL_TEAM` | On Vercel, that team's id |
+| `QUILT_RUNNER_VERCEL_PROJECT` | On Vercel, the id of the project the sandboxes belong to |
+| `QUILT_RUNNER_IMAGE` | The image a check runs in where its piece declares none: `node:22-bookworm` in Docker and `node24` on Vercel unless set |
 | `QUILT_RUNNER_LIMITS` | The bounds as JSON, `{"seconds","memory","cpus","pids"}`, over the defaults |
 | `QUILT_RUNNER_WORK` | Its folder, for the repositories' caches and each run's folder |
 | `QUILT_RUNNER_EVERY` | Seconds between passes, 60 unless set; 0 makes one pass and stops |
@@ -71,7 +86,13 @@ A runner runs untrusted code, so it runs on a machine that holds no other key: n
 QUILT_RUNNER_KEY=<hex> QUILT_RUNNER_TRACKERS=https://tracker.bitquilt.org/ npx tsx packages/runner/src/bin.ts
 ```
 
-Each pass prints one line of JSON: the runner's address, the runs it made with the tracker that took each, and what it left and why. Nothing it prints carries the key.
+On Vercel, the same with the sandbox and its three names:
+
+```bash
+QUILT_RUNNER_KEY=<hex> QUILT_RUNNER_TRACKERS=https://tracker.bitquilt.org/ QUILT_RUNNER_SANDBOX=vercel QUILT_RUNNER_VERCEL_TOKEN=<token> QUILT_RUNNER_VERCEL_TEAM=<team id> QUILT_RUNNER_VERCEL_PROJECT=<project id> npx tsx packages/runner/src/bin.ts
+```
+
+Each pass prints one line of JSON: the runner's address, the runs it made with the tracker that took each, and what it left and why. Nothing it prints carries the key or the token.
 
 ## Tests
 
@@ -79,4 +100,6 @@ Each pass prints one line of JSON: the runner's address, the runs it made with t
 - `packages/runner/test/hidden.test.ts`: against a tracker of its own, each runner runs the owner's revealed tests on the accepted patches, two runs pass one square and miss another, a test whose bytes are not there yet is left, and a runner runs a test once and none on its own work or problem.
 - `packages/runner/test/workspace.test.ts`: the tree, the check laid over it, the links, and the cache.
 - `packages/runner/test/sandbox.test.ts`: the container's arguments, and where Docker is present, real checks: an exit, a check stopped at its bound, and no network.
-- `packages/runner/test/env.test.ts`: the environment.
+- `packages/runner/test/vercel.test.ts`: what a microVM is made with, and a run through an SDK the test hands in: the tree written as one archive, the check started with its output sent nowhere and its exit said, a check past its bound said as 124, a dropped wait waited again, Vercel's failures thrown, and the VM stopped and deleted whatever happened; where Vercel's credentials are set, real checks: an exit, a check stopped at its bound, and no network.
+- `packages/runner/test/env.test.ts`: the environment, and the sandbox it names with Vercel's credentials.
+- `packages/runner/test/tripwire.test.ts`: Vercel's SDK imported in `vercel.ts` and in no other file.
