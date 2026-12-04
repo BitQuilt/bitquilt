@@ -1,0 +1,26 @@
+{
+  "name": "@bitquilt/runner",
+  "version": "0.1.0",
+  "description": "The runner: runs a check piece's check on each patch revealed on it, in a sandbox with no network, and posts the run under its own root, so two runners from unrelated roots make the square.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "bitquilt-runner": "./src/bin.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "tsx src/bin.ts"
+  },
+  "dependencies": {
+    "@bitquilt/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@bitquilt/tracker": "workspace:*"
+  }
+}

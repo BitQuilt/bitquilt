@@ -46,6 +46,7 @@ Each kind of reader has a path through the documents, in order, with what each o
 4. [.env.example](../.env.example): every name the executables read, and which reads it.
 5. [QX-11](ext/QX-11.md), section 7: the contracts and the jobs of the bridge.
 6. [apps/mac/README.md](../apps/mac/README.md): building, signing and notarizing the Mac app.
+7. [RUNNER.md](RUNNER.md): the runner, which runs a `check` piece's check on each patch revealed on it and posts the run: what it runs, the sandbox, and a machine that holds no other key.
 
 ## Every document
 
@@ -60,8 +61,9 @@ Each kind of reader has a path through the documents, in order, with what each o
 - [COIN.md](COIN.md): what the coin is for and what was given up to have it.
 - [OPEN-PROBLEM.md](OPEN-PROBLEM.md): costless acceptance, stated as a problem, with its dated notes of what has been tried.
 - [DEPLOY.md](DEPLOY.md): running a public tracker with the hosted on-ramp.
+- [RUNNER.md](RUNNER.md): the runner, which makes a `check` piece's square with a second from an unrelated root.
 - [WORKSHOP.md](WORKSHOP.md): the plan for the three months from 1 November 2026, with nothing announced, under one principle: nothing in the protocol waits for a person. It stays here until the quarter ends on 31 January 2027.
 - [candidates/](candidates/): the problems surveyed, the fifty chosen for launch, and the two waves of twelve written as patterns.
-- [history/](history/README.md): the dated records: the protocol's plan and reviews, the first run, the coin's plan, the launch steps, the readability audit, the coin's audit and the journey audit, each with where its live facts went.
+- [history/](history/README.md): the dated records: the protocol's plan and reviews, the first run, the coin's plan, the launch steps, the readability audit, the coin's audit, the journey audit, the plan for version 2 and the plan for paying for verified work, each with where its live facts went.
 
 The argument these grew from, and the first host, live in the Workshop repository, which is the maintainers' and not public: its `docs/SWARM.md` and `docs/DESIGN.md`. The documents here name those two files in words rather than links.

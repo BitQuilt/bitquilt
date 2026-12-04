@@ -1,12 +1,12 @@
 /**
  * The arrows between the packages (AGENTS.md, "The shape of it"): the core imports nothing from the repository; the
- * tracker, the client and the coin import the core; hosted imports the tracker and the client; the mirror imports the
- * tracker, and its binary the coin; the node imports the tracker, the client, hosted and the mirror. Nothing in the
- * tracker or the core knows the coin package exists. Held here by reading every import in every package, by package
- * name and by relative path. A package's code outside its tests imports only what its arrow names, and the core, which
- * every package rests on. A test may cross an arrow, as the client's listings.test-d.ts does to hold its copies to the
- * tracker's types, so the tests are held to two rules alone: packages/mirror/src/bin.ts is the one file that imports
- * the coin, and nothing in packages/core imports from outside it.
+ * tracker, the client, the coin and the runner import the core; hosted imports the tracker and the client; the mirror
+ * imports the tracker, and its binary the coin; the node imports the tracker, the client, hosted and the mirror.
+ * Nothing in the tracker or the core knows the coin package exists. Held here by reading every import in every package,
+ * by package name and by relative path. A package's code outside its tests imports only what its arrow names, and the
+ * core, which every package rests on. A test may cross an arrow, as the client's listings.test-d.ts does to hold its
+ * copies to the tracker's types, so the tests are held to two rules alone: packages/mirror/src/bin.ts is the one file
+ * that imports the coin, and nothing in packages/core imports from outside it.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -21,6 +21,7 @@ const ARROWS: Record<string, string[]> = {
   tracker: [],
   client: [],
   coin: [],
+  runner: [],
   hosted: ['tracker', 'client'],
   mirror: ['tracker'],
   node: ['tracker', 'client', 'hosted', 'mirror'],

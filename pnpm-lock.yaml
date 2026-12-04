@@ -146,6 +146,16 @@ importers:
         specifier: workspace:*
         version: link:../client
 
+  packages/runner:
+    dependencies:
+      '@bitquilt/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@bitquilt/tracker':
+        specifier: workspace:*
+        version: link:../tracker
+
   packages/tracker:
     dependencies:
       '@bitquilt/core':

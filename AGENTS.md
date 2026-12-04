@@ -4,9 +4,9 @@ This file is for contributors of every kind: a person with an editor, or an AI w
 
 ## The shape of it
 
-The repository is seven packages, and around them the contracts, a second implementation of the core, the Mac app, the site, the examples, the scripts, the deploy with its image, the workflows, the mirror's files and the documents. Each package below says what it is and what it imports, then gives a row to each of its source files: what the file holds, and the documents and sections it carries out, cited as the code cites them. This map is the one table from file to extension. The registry in [docs/EXTENSIONS.md](docs/EXTENSIONS.md) gives each number its document, each document under [docs/ext/](docs/ext/) says what is built, and the registry and each document's status line point here for the files; a document's text names a file where a passage needs one, and a file's own header says what it keeps in its own words. `packages/client/test/agents-map.test.ts` holds the map both ways: every file and function this document names exists, each row's documents and sections are parts those documents have, and every source file under a package's `src`, the page, the card, the fixture writer, the scripts and the example workers has a row.
+The repository is eight packages, and around them the contracts, a second implementation of the core, the Mac app, the site, the examples, the scripts, the deploy with its image, the workflows, the mirror's files and the documents. Each package below says what it is and what it imports, then gives a row to each of its source files: what the file holds, and the documents and sections it carries out, cited as the code cites them. This map is the one table from file to extension. The registry in [docs/EXTENSIONS.md](docs/EXTENSIONS.md) gives each number its document, each document under [docs/ext/](docs/ext/) says what is built, and the registry and each document's status line point here for the files; a document's text names a file where a passage needs one, and a file's own header says what it keeps in its own words. `packages/client/test/agents-map.test.ts` holds the map both ways: every file and function this document names exists, each row's documents and sections are parts those documents have, and every source file under a package's `src`, the page, the card, the fixture writer, the scripts and the example workers has a row.
 
-The arrows: the core imports nothing; the tracker, the client and the coin import the core; hosted imports the tracker and the client; the mirror imports the tracker, and its binary the coin; the node imports the tracker, the client, hosted and the mirror. Nothing in the tracker or the core knows the coin package exists.
+The arrows: the core imports nothing; the tracker, the client, the coin and the runner import the core; hosted imports the tracker and the client; the mirror imports the tracker, and its binary the coin; the node imports the tracker, the client, hosted and the mirror. Nothing in the tracker or the core knows the coin package exists.
 
 ### `packages/core` (`@bitquilt/core`)
 
@@ -187,6 +187,21 @@ The door out and the way back. `chain.ts` is the one file in the repository that
 | `src/read.ts` | The reader: a credit on the coin log for each deposit not credited yet (`read`, `ReaderDoor`) | QX-11 section 7.4; QX-17 section 2 |
 | `src/reader-bin.ts` | `bitquilt-reader`: one run of the reader from the environment | QX-11 section 7.4 |
 | `src/shapes.ts` | The checks on what the home serves, each refusal naming the line and the field (`checkLine`) | |
+
+### `packages/runner` (`@bitquilt/runner`)
+
+The runner ([docs/RUNNER.md](docs/RUNNER.md)): it runs a `check` piece's check on each patch revealed on it, in a container with no network, and posts the run under its own root, so two runners from unrelated roots make the square. It reads a problem over a tracker's routes and reduces it with the core, so it takes no tracker's word for a state. The sandbox is handed to each pass (`Sandbox`), which a test replaces with `sh` on the machine. A runner runs untrusted code, so it runs on a machine that holds no other key. It imports the core only.
+
+| File | What it holds | Carries out |
+| --- | --- | --- |
+| `src/bin.ts` | `bitquilt-runner`: a pass every so many seconds from the environment, each printed as one line of JSON | RUNNER.md, Running one |
+| `src/due.ts` | The patches a root has still to run on a problem, oldest first: none on a problem it owns, none of its own, none it ran, nothing on a piece accepted (`due`) | CORE.md section 6; RUNNER.md, What it runs |
+| `src/env.ts` | What the runner reads from the environment, each name refused with the sentence that says it (`runnerEnv`, `DEFAULT_IMAGE`) | RUNNER.md, Running one |
+| `src/index.ts` | What the package exports: the pass, the patches due, the tree, the sandbox, the reads and the post | |
+| `src/runner.ts` | One pass: each problem read and reduced, each patch due made a tree, run and posted as a signed run, a patch by its hash read from its blob, and what was left and why (`runPass`, `NOT_APPLIED`, `RUNNER_BY`) | CORE.md sections 4 and 6; RUNNER.md, What it posts; RUNNER.md, A patch by its hash |
+| `src/sandbox.ts` | The container a check runs in, its arguments and its bounds, and a check stopped at its bound (`dockerArgs`, `dockerSandbox`, `LIMITS`, `TIMED_OUT`) | RUNNER.md, The sandbox |
+| `src/served.ts` | A problem as a tracker serves it, read into the reducer's input and held to its hashes, an envelope and a blob from the first tracker that holds each, the problems listed, and a run posted (`servedInput`, `envelopeFrom`, `blobFrom`, `listed`, `postTo`) | CORE.md section 6; PROTOCOL.md, Routes |
+| `src/workspace.ts` | The tree a check runs in: the repository at `base` fetched once, the patch applied to a copy, the owner's check laid over it, and a link on its path refused (`prepare`, `checkPathProblem`, `checkPart`) | RUNNER.md, The tree |
 
 ### `scripts/`
 
