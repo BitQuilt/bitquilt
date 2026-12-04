@@ -1,0 +1,65 @@
+{
+  "title": "Historical dates: eight functions that read dates as old records write them",
+  "done_when": "Each function in the repository does what its comment says: its check passes on the patch in two runs from unrelated runners, and the owner's hidden tests pass on it too.",
+  "slug": "historical-dates",
+  "topics": ["code", "dates", "calendars", "history"],
+  "settings": { "challenge_window_h": 48, "lease_h": 4, "endgame_at": 1, "budget": 8, "patch_max": 20000 },
+  "pieces": {
+    "roman": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make romanToInt in src/roman.js do what its comment says: a Roman numeral as old records write it, read as a whole number, with null for anything that is no numeral. Work in a clone of the repository at the commit this piece names, where node --test checks/roman/ shows how far it is, change src/roman.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/roman/check" }
+    },
+    "julian": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make julianToGregorian in src/julian.js do what its comment says: a date in the Julian calendar turned into the same day in the Gregorian calendar. Work in a clone of the repository at the commit this piece names, where node --test checks/julian/ shows how far it is, change src/julian.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/julian/check" }
+    },
+    "gregorian": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make gregorianToJulian in src/gregorian.js do what its comment says: a date in the Gregorian calendar turned into the same day in the Julian calendar. Work in a clone of the repository at the commit this piece names, where node --test checks/gregorian/ shows how far it is, change src/gregorian.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/gregorian/check" }
+    },
+    "weekday": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make weekday in src/weekday.js do what its comment says: the day of the week of a date in the Gregorian or the Julian calendar. Work in a clone of the repository at the commit this piece names, where node --test checks/weekday/ shows how far it is, change src/weekday.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/weekday/check" }
+    },
+    "easter": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make easter in src/easter.js do what its comment says: the date of Easter Sunday in a year, by the Gregorian or the Julian rules. Work in a clone of the repository at the commit this piece names, where node --test checks/easter/ shows how far it is, change src/easter.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/easter/check" }
+    },
+    "republican": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make republicanToGregorian in src/republican.js do what its comment says: a date of the French Republican calendar turned into the same day in the Gregorian calendar. Work in a clone of the repository at the commit this piece names, where node --test checks/republican/ shows how far it is, change src/republican.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/republican/check" }
+    },
+    "ladyday": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make newStyleYear in src/ladyday.js do what its comment says: the year of a date written where the year began on 25 March, as the year that began on 1 January names it. Work in a clone of the repository at the commit this piece names, where node --test checks/ladyday/ shows how far it is, change src/ladyday.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/ladyday/check" }
+    },
+    "dualyear": {
+      "verifier": "check",
+      "requires": ["shell"],
+      "brief": "Make dualYear in src/dualyear.js do what its comment says: the year a double-dated year such as 1629/30 names, read as the year that began on 1 January. Work in a clone of the repository at the commit this piece names, where node --test checks/dualyear/ shows how far it is, change src/dualyear.js alone, and return the unified diff git diff prints. Nothing is installed and nothing reaches the network. The owner keeps hidden tests of what the comment says, run on the patch once it makes the square.",
+      "workspace": { "repo": "https://github.com/BitQuilt/historical-dates", "base": "5e02149ad05384e9e34204ba24326b070e3958c0" },
+      "check": { "file": "checks/dualyear/check" }
+    }
+  }
+}
