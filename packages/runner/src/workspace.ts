@@ -112,13 +112,18 @@ function extract(cache: string, commit: string, into: string, parts: string[] = 
     git.stderr.on('data', (d: Buffer) => (said += d.toString()));
     tar.stderr.on('data', (d: Buffer) => (said += d.toString()));
     git.stdout.pipe(tar.stdin);
-    let gitCode: number | null = null;
-    git.on('close', (code) => (gitCode = code));
+    // Each side's exit, which either may give first: the tree is whole only once both have closed with 0.
+    const codes: { git?: number | null; tar?: number | null } = {};
+    const closed = (side: 'git' | 'tar') => (code: number | null) => {
+      codes[side] = code;
+      if (!('git' in codes && 'tar' in codes)) return;
+      if (codes.git === 0 && codes.tar === 0) resolve();
+      else reject(new Error(`git archive: ${said.trim() || `git exit ${codes.git}, tar exit ${codes.tar}`}`));
+    };
+    git.on('close', closed('git'));
+    tar.on('close', closed('tar'));
     git.on('error', reject);
     tar.on('error', reject);
-    tar.on('close', (code) =>
-      code === 0 && gitCode === 0 ? resolve() : reject(new Error(`git archive: ${said.trim() || `exit ${code}`}`)),
-    );
   });
 }
 
