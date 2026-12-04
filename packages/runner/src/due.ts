@@ -52,3 +52,56 @@ export function due(state: State, key: Address, now: string): Due[] {
   }
   return out.sort((a, b) => byAtThenId(a.patch, b.patch));
 }
+
+/**
+ * A revealed hidden test as a tracker lists it at `GET /p/<hash>/hidden-tests`: the shape
+ * `packages/tracker/src/hidden-tests.ts` serves there; keep the two the same.
+ */
+export interface HiddenTestListing {
+  piece: Hash;
+  name: string;
+  reveal: Hash;
+  file: string;
+  test: Hash;
+  digest: Hash | null;
+  author: Address | null;
+  state: 'pending' | 'passed' | 'missed';
+  runs: { root: Address; at: string }[];
+}
+
+/** One hidden test to run: the piece's patch due as above, the reveal it is run against, and the test's place. */
+export interface DueTest extends Due {
+  reveal: Hash;
+  file: string;
+  test: Hash;
+}
+
+/**
+ * The hidden tests a key's root has still to run (docs/ext/QX-26.md section 3): each still pending on an accepted patch
+ * the runner's own fold holds, on a problem its root does not own, on a patch it did not author, and not run by it
+ * already. Which tests are revealed is the tracker's word; a run on one it made up would count for nothing.
+ */
+export function dueTests(state: State, tests: HiddenTestListing[], key: Address, now: string): DueTest[] {
+  const root = state.rootOf(key, now);
+  if (state.related(root, state.envelope.problem.owner as Address, now)) return [];
+  const out: DueTest[] = [];
+  for (const t of tests) {
+    if (t.state !== 'pending' || !t.digest) continue;
+    const v = state.byHash.get(t.piece);
+    const patch = v?.reveals.find((r) => r.digest === t.digest);
+    if (!v || !patch || !v.piece.workspace || !v.piece.check || state.related(patch.root, root, patch.at)) continue;
+    if (t.runs.some((r) => state.related(r.root, root, r.at))) continue;
+    out.push({
+      problem: state.problem,
+      piece: t.piece,
+      name: t.name,
+      patch,
+      workspace: v.piece.workspace,
+      check: v.piece.check,
+      reveal: t.reveal,
+      file: t.file,
+      test: t.test,
+    });
+  }
+  return out;
+}

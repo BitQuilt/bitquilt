@@ -55,6 +55,14 @@ export interface Library {
     Record<string, { name: string; projection: Record<string, unknown>; nonce: string; revealed?: string }>
   >;
   /**
+   * The owner's hidden tests (QX-26), by problem then piece: the path each is laid at, its text and the hash of its
+   * bytes, and the nonce behind its commitment, which stay in the home until the reveal, and when it was revealed.
+   */
+  hiddenTests?: Record<
+    string,
+    Record<string, { name: string; file: string; text: string; test: Hash; nonce: string; revealed?: string }>
+  >;
+  /**
    * The AI that connected through the connector: its host's name, the first time and the latest. Its presence is what
    * moves the menu bar from install instructions to the phrases (phrases.ts).
    */

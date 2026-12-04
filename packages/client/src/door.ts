@@ -1,11 +1,11 @@
 /**
- * The door a Quilt hands its coin (coin.ts), its gold (gold.ts), its stake (stake.ts), its sharpening (sharpen.ts), its
- * proposed pieces (propose.ts) and its trace (trace.ts): the key, the config and the library; the way to sign and to
- * post, which stays the Quilt's own; the trackers to ask and how to ask them; what the Quilt has read; and three acts
- * of the Quilt's own those files build on: the core's pick held to one piece, a problem resolved, and an envelope
- * published as `publish` publishes it, its announce and its version signed with the home's key. A Quilt builds one
- * from its private methods when it is made (quilt.ts), so signing and posting reach those six files and no caller of
- * the Quilt.
+ * The door a Quilt hands its coin (coin.ts), its gold (gold.ts), its hidden tests (hidden-tests.ts), its stake
+ * (stake.ts), its sharpening (sharpen.ts), its proposed pieces (propose.ts) and its trace (trace.ts): the key, the
+ * config and the library; the way to sign and to post, which stays the Quilt's own; the trackers to ask and how to ask
+ * them; what the Quilt has read; and three acts of the Quilt's own those files build on: the core's pick held to one
+ * piece, a problem resolved, and an envelope published as `publish` publishes it, its announce and its version signed
+ * with the home's key. A Quilt builds one from its private methods when it is made (quilt.ts), so signing and posting
+ * reach those seven files and no caller of the Quilt.
  */
 import type { Envelope, Event, Hash, Pick, Problem, State, Unsigned } from '@bitquilt/core';
 import type { Config, Identity } from './config.js';

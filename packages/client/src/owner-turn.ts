@@ -1,13 +1,14 @@
 /**
- * The owner's part of a turn, which needs no agent: the gold due revealed (QX-16), the briefs sharpened where a
- * sentence can be asked for (QX-19 section 4), the proposed pieces taken where the owner's default takes them
- * (QX-22 section 4), the owned problems announced again where the work on them moved (QX-13 section 3), and the
- * keeper's loop beside them; and the words each says in the log. A home's away turn runs it before its agent
- * (away.ts), and the hosted on-ramp runs it every hour for the owners whose keys it holds. It takes the Quilt, since
- * each step is the Quilt's own or its resolver's: `revealDue`, `sharpenDue`, `takeDue` and `announceDue`, and the
- * resolver's `keep`.
+ * The owner's part of a turn, which needs no agent: the gold due revealed (QX-16), the hidden tests due revealed
+ * (QX-26), the briefs sharpened where a sentence can be asked for (QX-19 section 4), the proposed pieces taken where
+ * the owner's default takes them (QX-22 section 4), the owned problems announced again where the work on them moved
+ * (QX-13 section 3), and the keeper's loop beside them; and the words each says in the log. A home's away turn runs it
+ * before its agent (away.ts), and the hosted on-ramp runs it every hour for the owners whose keys it holds. It takes
+ * the Quilt, since each step is the Quilt's own or its resolver's: `revealDue`, `revealTestsDue`, `sharpenDue`,
+ * `takeDue` and `announceDue`, and the resolver's `keep`.
  */
 import type { Revealed } from './gold.js';
+import type { TestRevealed } from './hidden-tests.js';
 import type { Taken } from './propose.js';
 import type { Quilt } from './quilt.js';
 import type { SentenceAsk } from './render.js';
@@ -61,6 +62,17 @@ export function revealedText(gold: readonly Revealed[]): string {
 }
 
 /**
+ * The turn's reveals of hidden tests in a few words for the log (QX-26): how many were posted and how many refused;
+ * nothing when there were none.
+ */
+export function testsText(tests: readonly TestRevealed[]): string {
+  if (tests.length === 0) return '';
+  const posted = tests.filter((t) => !t.error).length;
+  const refused = tests.length - posted;
+  return `hidden tests: ${posted} revealed${refused ? `, ${refused} refused` : ''}`;
+}
+
+/**
  * What the owner's part of a turn did: the gold revealed, the briefs sharpened, the proposed pieces taken, the
  * problems announced again, and all four in a few words for a log line, or nothing when there was nothing to do; and
  * what the keeper's loop did beside it, the queue it sent included, which is the node's and not the owner's, so it is
@@ -68,6 +80,7 @@ export function revealedText(gold: readonly Revealed[]): string {
  */
 export interface OwnerTurn {
   gold: Revealed[];
+  tests: TestRevealed[];
   sharpened: Sharpened[];
   taken: Taken[];
   announced: string[];
@@ -95,6 +108,13 @@ export async function ownerTurn(
     gold = await quilt.revealDue();
   } catch (e) {
     log(`${now().toISOString()} gold: not run (${oneLine((e as Error).message, 200)})`);
+  }
+  // QX-26: the hidden tests due revealed, as the gold is, so a runner can run them inside the window.
+  let tests: TestRevealed[] = [];
+  try {
+    tests = await quilt.revealTestsDue();
+  } catch (e) {
+    log(`${now().toISOString()} hidden tests: not run (${oneLine((e as Error).message, 200)})`);
   }
   if (ask) {
     try {
@@ -132,11 +152,13 @@ export async function ownerTurn(
   }
   return {
     gold,
+    tests,
     sharpened,
     taken,
     announced,
     said: [
       revealedText(gold),
+      testsText(tests),
       sharpenText(sharpened),
       takenText(taken),
       announced.length ? `announced: ${announced.length}` : '',

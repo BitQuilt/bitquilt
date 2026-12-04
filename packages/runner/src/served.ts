@@ -21,6 +21,7 @@ import {
   reduceInputOf,
   withSlash,
 } from '@bitquilt/core';
+import type { HiddenTestListing } from './due.js';
 
 const TIMEOUT_MS = 15_000;
 
@@ -128,6 +129,28 @@ export async function blobFrom(
     try {
       const b = await blobAt(t, hash, fetchImpl);
       if (b) return b;
+    } catch {
+      // A tracker that does not answer is passed over.
+    }
+  }
+  return null;
+}
+
+/**
+ * The revealed hidden tests of a problem from the first of the trackers that answers `GET /p/<hash>/hidden-tests`
+ * (docs/ext/QX-26.md section 5); null where none does.
+ */
+export async function hiddenTestsFrom(
+  trackers: string[],
+  problem: Hash,
+  fetchImpl: typeof fetch = fetch,
+): Promise<HiddenTestListing[] | null> {
+  for (const t of trackers.map(withSlash)) {
+    try {
+      const r = await fetchImpl(`${t}p/${problem}/hidden-tests`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!r.ok) continue;
+      const body = (await r.json()) as { tests?: unknown };
+      if (Array.isArray(body.tests)) return body.tests as HiddenTestListing[];
     } catch {
       // A tracker that does not answer is passed over.
     }

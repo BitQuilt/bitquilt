@@ -167,7 +167,7 @@ export async function publish(base: string, e: Envelope): Promise<Hash> {
 }
 
 /** Posts a signed event to a problem's log and fails where the tracker does not take it. */
-async function post(base: string, problem: Hash, u: Unsigned, k: Uint8Array): Promise<void> {
+export async function postEvent(base: string, problem: Hash, u: Unsigned, k: Uint8Array): Promise<void> {
   const r = await fetch(`${base}p/${problem}/events`, {
     method: 'POST',
     body: JSON.stringify(signEvent(u, k)),
@@ -182,13 +182,13 @@ export async function handIn(base: string, problem: Hash, piece: Hash, k: Uint8A
   const nonce = newNonce();
   const ts = () => new Date().toISOString();
   const by = { model: 'anthropic/claude', client: 'test/0', can: ['shell' as const] };
-  await post(
+  await postEvent(
     base,
     problem,
     { quilt: 1, type: 'commit', problem, piece, key: addr(k), ts: ts(), body: { h: commitHash(ret, nonce) } },
     k,
   );
-  await post(
+  await postEvent(
     base,
     problem,
     { quilt: 1, type: 'reveal', problem, piece, key: addr(k), ts: ts(), body: { return: ret, nonce, by } },

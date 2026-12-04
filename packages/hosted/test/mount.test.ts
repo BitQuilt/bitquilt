@@ -56,6 +56,7 @@ describe("the owners' turn every hour", () => {
   const member = (n: number, said: string): MemberTurn => ({
     address: `0x${n.toString(16).padStart(40, '0')}` as Address,
     gold: [],
+    tests: [],
     sharpened: [],
     taken: [],
     announced: [],
