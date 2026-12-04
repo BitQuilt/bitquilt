@@ -189,10 +189,11 @@ describe('the record and its day', () => {
     expect(capText({ ...r, returned: 5, cap: 5 })).toBe("Today's allowance while away is used up: 5 of 5.");
     expect(capText(r)).not.toMatch(instructs);
   });
-  it('leaves the person capability out of the config while away', () => {
+  it('leaves the person capability and the shell out of the config while away', () => {
     const home = tempHome('quilt-away-can-');
-    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...DEFAULT_CONFIG, can: ['person', 'web', 'files'] }));
-    expect(loadConfig(home).can).toEqual(['person', 'web', 'files']);
+    const can = ['person', 'web', 'files', 'shell'];
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...DEFAULT_CONFIG, can }));
+    expect(loadConfig(home).can).toEqual(can);
     process.env.QUILT_AWAY = join(home, AWAY_FILE);
     try {
       expect(loadConfig(home).can).toEqual(['web', 'files']);
