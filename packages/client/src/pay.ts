@@ -54,8 +54,11 @@ export async function keyPay(door: Door, root: Address): Promise<KeyPay | null> 
     const s = await payStateOf(door, t);
     if (!s) return null;
     const line = s.roots.find((r) => r.root.toLowerCase() === root.toLowerCase());
+    const params = await payAt(door, t);
     return {
       tracker: withSlash(t),
+      payer: s.params.payer,
+      ...(params?.url ? { url: params.url } : {}),
       root: line ?? { root, earned: 0, pending: 0, paid: 0, held: 0, why: null, due: 0 },
     };
   });
@@ -119,6 +122,9 @@ export async function bindPayee(door: Door, email: string | null, fetchImpl: typ
     ...statement,
     sig,
   });
+  // A link is opened by the person, from the page among other places, so a payer's answer that is not a web address is
+  // refused here: a page on this machine holds the key's signing behind it.
+  if (!/^https?:\/\/\S+$/.test(bound.link)) throw new Error('the payer answered a link that is not a web address');
   // The roots in the mixed case of EIP-55, as every address this client says is written.
   const roots = bound.roots.filter((r) => /^0x[0-9a-fA-F]{40}$/.test(r)).map((r) => checksumAddress(r));
   return { payer: at.payer, url: at.url, link: bound.link, until: bound.until, roots };

@@ -8,9 +8,9 @@
  * Then a root bound at the payer whose address the tracker names (QX-27 section 1; docs/PAYER.md, People), through the
  * reference payer's own routes with a door to Stripe that makes an account and nothing more: a new root bound with the
  * email Stripe writes to, a new link for a root already bound, the payer's refusal of a new root with no email, and a
- * tracker that names no address for its payer.
+ * tracker that names no address for its payer; and a link from a payer that is not a web address, refused.
  */
-import type { Server } from 'node:http';
+import { type Server, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type Hash, type Unsigned, addressOf, hashCanonical, signEvent, withSlash } from '@bitquilt/core';
 import { PayerStore, type StripeDoor, listen, payerOf } from '@bitquilt/payer';
@@ -210,6 +210,32 @@ describe('a root bound at the payer (docs/PAYER.md, People)', () => {
       );
     } finally {
       await new Promise<void>((done) => plain.server.close(() => done()));
+    }
+  });
+
+  it('refuses a link from the payer that is not a web address, since the page opens what comes back', async () => {
+    // A payer that answers its two routes with a script for a link.
+    const soon = new Date(Date.now() + HOUR).toISOString();
+    const fake = createServer((req, res) => {
+      res.writeHead(201, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify(
+          req.url === '/code'
+            ? { code: 'c', until: soon }
+            : { link: 'javascript:alert(1)', until: soon, roots: [addressOf(secret(13))] },
+        ),
+      );
+    });
+    await new Promise<void>((done) => fake.listen(0, '127.0.0.1', () => done()));
+    const fakeBase = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/`;
+    const named = await startTracker({ pay: { ...params, url: fakeBase } });
+    try {
+      await expect(quiltOver(named.base)(13).bindPayee('person@example.org')).rejects.toThrow(
+        'the payer answered a link that is not a web address',
+      );
+    } finally {
+      await new Promise<void>((done) => named.server.close(() => done()));
+      await new Promise<void>((done) => fake.close(() => done()));
     }
   });
 });

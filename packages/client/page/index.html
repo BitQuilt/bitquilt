@@ -99,6 +99,15 @@
   };
   var countsOf = function (counts) { return Object.keys(counts).map(function (k) { return counts[k] + ' ' + k.replace('_', ' '); }).join(', '); };
   var ordinal = function (n) { return n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'); };
+  // QX-27: whole cents said as US dollars, and why a payer holds what was earned, in the words of its closed list.
+  var dollars = function (c) { return '$' + Math.floor(c / 100).toLocaleString('en-US') + '.' + String(c % 100).padStart(2, '0'); };
+  var HELD_WORDS = {
+    unverified: 'no person the payer has verified holds this root',
+    minimum: 'what is due is under the payer’s minimum payout',
+    new_payee: 'a first payout waits its days',
+    review: 'the payer is reading a hidden test that missed, or an appeal',
+    checks: 'the payer’s checks on people'
+  };
 
   // Search: the box, the results, what is wanted from this person, and the button that asks for anything to do.
   /** One line for something wanted from this person, in words. */
@@ -522,7 +531,7 @@
     });
   };
 
-  // Me: this key as the node knows it, its standing and coin as the trackers compute them, a transfer and a redeem, and the queue.
+  // Me: this key as the node knows it, its standing, coin and pay as the trackers compute them, a transfer, a redeem and the form to get paid, and the queue.
   var me = function () {
     api('/api/me').then(function (m) {
       $('meView').textContent = JSON.stringify(m, null, 2);
@@ -605,6 +614,44 @@
             .catch(function (e) { redeemOut.textContent = e.message; });
         });
         sv.appendChild(redeemForm);
+      }
+      var pay = s.pay;
+      if (pay) {
+        // QX-27: what this key's root earned, has pending, was paid, has held and why, and is due, where a tracker keeps the pay.
+        var r = pay.root;
+        var held = r.held > 0 && r.why ? ' (' + (HELD_WORDS[r.why] || r.why) + ')' : '';
+        sv.appendChild(el('div', null, 'Pay (QX-27) for root ' + r.root + ': earned ' + dollars(r.earned) + ', pending ' + dollars(r.pending) + ', paid ' + dollars(r.paid) + ', held ' + dollars(r.held) + held + ', due ' + dollars(r.due) + ', at ' + pay.tracker));
+        if (pay.url) {
+          // PAYER.md, People: this key's root bound to you at the payer, signed here, with the email Stripe writes to; the payer's link to Stripe's onboarding comes back as a link.
+          var payeeForm = el('form', 'pay');
+          payeeForm.appendChild(el('span', 'meta', 'Get paid: bind this key to you at the payer ' + pay.url + ', with the email Stripe writes to (left empty once bound, for a new link): '));
+          var payeeEmail = el('input');
+          payeeEmail.type = 'email';
+          payeeEmail.placeholder = 'you@example.org';
+          payeeEmail.style.width = '18em';
+          payeeForm.appendChild(payeeEmail);
+          var payeeSubmit = el('button', null, 'Bind, signed');
+          payeeSubmit.type = 'submit';
+          payeeForm.appendChild(payeeSubmit);
+          var payeeOut = el('span', 'meta', '');
+          payeeForm.appendChild(payeeOut);
+          payeeForm.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            payeeOut.textContent = 'Signing, and asking the payer…';
+            post('/api/payee', { email: payeeEmail.value.trim() })
+              .then(function (b) {
+                payeeOut.textContent = '';
+                var link = el('a', null, 'Open Stripe’s onboarding');
+                link.href = /^https?:\/\//.test(b.link) ? b.link : '#';
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                payeeOut.appendChild(link);
+                payeeOut.appendChild(el('span', null, ', good until ' + b.until + ', for roots ' + b.roots.join(', ')));
+              })
+              .catch(function (e) { payeeOut.textContent = e.message; });
+          });
+          sv.appendChild(payeeForm);
+        }
       }
     }).catch(function (e) { sv.textContent = e.message; });
   };

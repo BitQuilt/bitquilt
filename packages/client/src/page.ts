@@ -133,7 +133,10 @@ export function createPage(options: PageOptions): {
         // Unlike /api/me, which answers from memory so a probe (node.ts) can read it at once, this one asks the
         // trackers.
         const [standing, coin] = await Promise.all([quilt.standing(), quilt.coin()]);
-        return json(res, 200, { standing, coin });
+        // QX-27: the pay is kept by root, so it is read under the root the standing names, else this key's address.
+        const address = quilt.me().address;
+        const pay = address ? await quilt.keyPay(standing?.root ?? address) : null;
+        return json(res, 200, { standing, coin, pay });
       }
       // Each result with its link, so the menu bar can say a phrase about it (phrases.ts).
       if (path === '/api/search')
@@ -238,6 +241,12 @@ export function createPage(options: PageOptions): {
       if (path === '/api/pay' && method === 'POST') {
         const b = (await body(req)) as { problem: Hash; amount: number; per_square: number };
         return json(res, 200, await quilt.pay(b.problem, Number(b.amount), Number(b.per_square)));
+      }
+      // PAYER.md, People: this key's root bound to the person at the payer, the email Stripe writes to typed here.
+      if (path === '/api/payee' && method === 'POST') {
+        const b = (await body(req)) as { email?: unknown };
+        const email = typeof b.email === 'string' && b.email.trim() ? b.email.trim() : null;
+        return json(res, 200, await quilt.bindPayee(email));
       }
       if (path === '/api/transfer' && method === 'POST') {
         const b = (await body(req)) as { to: `0x${string}`; amount: number };

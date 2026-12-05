@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Hash } from '@bitquilt/core';
+import { type Hash, addressOf } from '@bitquilt/core';
+import { PayerStore, type StripeDoor, listen, payerOf } from '@bitquilt/payer';
 import { DEFAULT_CONFIG, createKey, loadKey, type Config } from '../src/config.js';
 import { createPage } from '../src/page.js';
 import { Resolver } from '../src/resolver.js';
@@ -16,7 +20,9 @@ import { baseOf, hex, json, quiltOver, startTracker, tempHome } from './helpers.
  * the pieces the owner's turn reveals (gold.ts, goldDue): an accepting set stands and its window is open, as the
  * tracker's `window_open` says. Once the window has closed the tracker refuses the reveal, and the page no longer
  * offers it, a challenge open on the piece or not (APP.md, "Standing, gold and the coin on the page"). Each piece on
- * the page's map has the fields the window's map has, and a few of its own.
+ * the page's map has the fields the window's map has, and a few of its own. Where a tracker keeps the pay
+ * (QX-27 section 5), the Me tab's read says the key's pay and the payer's address, and its form binds the key's root at
+ * the payer (docs/PAYER.md, People), the link coming back shown only where it is a web address.
  */
 let tracker: Server;
 let page: Server;
@@ -411,5 +417,72 @@ describe('the sheet the menu bar draws', () => {
     // A search result carries its link, for a phrase about it.
     const found = await api('/api/search?q=citations');
     expect((found.body.problems as { link: string }[])[0]!.link).toMatch(/^quilt:sha256:/);
+  });
+});
+
+describe('the pay on the page (QX-27 section 5; docs/PAYER.md, People)', () => {
+  const payerKey = Uint8Array.from(Buffer.from(hex(8), 'hex'));
+  let payTracker: Server;
+  let payerServer: Server;
+  let payerBase: string;
+  let payPage: Server;
+  let payeeSite: string;
+
+  beforeAll(async () => {
+    const stripe = { account: async () => 'acct_page' } as unknown as StripeDoor;
+    const payer = payerOf({
+      secret: payerKey,
+      tracker: 'http://tracker.invalid/',
+      url: 'http://payer.test/',
+      store: new PayerStore(':memory:'),
+      stripe,
+      minimum: 100,
+      newDays: 0,
+      fee: 0,
+    });
+    payerServer = await listen(payer, 0, '127.0.0.1');
+    payerBase = `http://127.0.0.1:${(payerServer.address() as AddressInfo).port}/`;
+    let trackerBase: string;
+    ({ server: payTracker, base: trackerBase } = await startTracker({
+      pay: { payer: addressOf(payerKey), currency: 'usd', unit: 'cent', url: payerBase },
+    }));
+    const home = tempHome('quilt-pay-page-');
+    createKey(home, { secretHex: hex(21) });
+    const payConfig = { ...DEFAULT_CONFIG, trackers: [trackerBase] };
+    const resolver = new Resolver(payConfig, home);
+    const quilt = new Quilt(payConfig, loadKey(home), resolver, 'Claude Code');
+    payPage = await createPage({ quilt, person: Quilt.asPerson(payConfig, loadKey(home), resolver), resolver }).listen(
+      0,
+    );
+    payeeSite = baseOf(payPage).slice(0, -1);
+  });
+  afterAll(async () => {
+    for (const s of [payPage, payTracker, payerServer]) await new Promise<void>((r) => s.close(() => r()));
+  });
+
+  it("reads the key's pay with the payer's address, and binds the key's root at the payer from the form", async () => {
+    const root = addressOf(Uint8Array.from(Buffer.from(hex(21), 'hex')));
+    const standing = (await (await fetch(`${payeeSite}/api/standing`)).json()) as { pay: Record<string, unknown> };
+    expect(standing.pay).toMatchObject({
+      payer: addressOf(payerKey),
+      url: payerBase,
+      root: { root, earned: 0, pending: 0, paid: 0, held: 0, why: null, due: 0 },
+    });
+    const r = await fetch(`${payeeSite}/api/payee`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'person@example.org' }),
+    });
+    const bound = (await r.json()) as { link: string; roots: string[] };
+    expect(r.status).toBe(200);
+    expect(bound.link).toMatch(/^http:\/\/payer\.test\/onboard\/[0-9a-f]{64}$/);
+    expect(bound.roots).toEqual([root]);
+  });
+
+  it("posts the form to /api/payee and sets the link's address only where the payer's answer is a web address", () => {
+    const html = readFileSync(fileURLToPath(new URL('../page/index.html', import.meta.url)), 'utf8');
+    expect(html).toContain("post('/api/payee', { email: payeeEmail.value.trim() })");
+    expect(html).toContain("link.href = /^https?:\\/\\//.test(b.link) ? b.link : '#';");
+    expect(html).not.toMatch(/innerHTML/);
   });
 });
