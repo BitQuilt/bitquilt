@@ -1,7 +1,16 @@
 {
   "quilt": 1,
-  "mirrored": "2026-12-04T18:56:58.532Z",
+  "mirrored": "2026-12-05T01:41:45.256Z",
   "problems": [
+    {
+      "hash": "sha256:1497b4061c880be88790ac11e3ceb6eaabf50b52bdcdbb14d8185696d23ffb3b",
+      "title": "Historical dates: eight functions that read dates as old records write them",
+      "slug": "historical-dates",
+      "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
+      "tracker": "https://tracker.bitquilt.org/",
+      "hidden": [],
+      "room": null
+    },
     {
       "hash": "sha256:5aca50730d1cd992c1da7c3e13ee609b636cd3856759722094c8df87915280eb",
       "title": "Model deprecation and retirement ledger for the major AI labs",
