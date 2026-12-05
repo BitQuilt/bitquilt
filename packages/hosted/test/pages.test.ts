@@ -243,11 +243,13 @@ describe('the pages the on-ramp serves', () => {
           rests: [],
         })),
       ],
+      pay: { status: 'none', amount: 0, root: markup, at: null, why: markup },
       now: { version: markup, same: false, piece: markup, state: markup, brief: markup },
       link: markup,
       directory: markup,
     };
     const html = squarePage(view);
+    expect(html).toContain(`It earns nothing under the offer on this problem (QX-27): ${shown}.`);
     expect(html).not.toContain(markup);
     expect(html).not.toContain('<img');
     expect(html).toContain(`Kept on the record, and it counts for nothing: ${shown}.`);

@@ -14,7 +14,7 @@
  */
 import { type Address, type Hash, problemHash } from '@bitquilt/core';
 import { type RestedOn, type Store, carriesSet, passageIn, restsOf } from '@bitquilt/tracker';
-import { type LayerReading, type Quilt, inheritedOf, kindWords, makeLink } from 'quilt';
+import { type LayerReading, type Quilt, dollars, inheritedOf, kindWords, makeLink } from 'quilt';
 
 /**
  * One reading of the piece: who signed it and as what, when, the fields, what each rests on, and whether it is one of
@@ -44,6 +44,18 @@ export type SquareNow =
   | { version: string; same: false; piece: string; state: string; brief: string };
 
 /** Everything the page says, gathered by `squareView` and rendered by `squarePage`. */
+/**
+ * A square's pay (QX-27 section 3), as the tracker's pay state lists it: earned, pending or none, the amount, the
+ * patch's author, when it settled where it earned, and why where it earns nothing, in the tracker's words.
+ */
+export interface SquarePay {
+  status: 'earned' | 'pending' | 'none';
+  amount: number;
+  root: string;
+  at: string | null;
+  why: string | null;
+}
+
 export interface SquareView {
   url: string;
   problem: string;
@@ -70,6 +82,8 @@ export interface SquareView {
    */
   inherited: { problem: string; state: string; url: string } | null;
   readings: SquareReading[];
+  /** The square's pay, where this tracker keeps the pay and lists the square under an offer on its problem. */
+  pay: SquarePay | null;
   now: SquareNow | null;
   link: string;
   directory: string;
@@ -170,6 +184,13 @@ export async function squareView(
   }
   const env = opened.state.envelope.problem;
   const mark = inheritedOf(l);
+  // QX-27 section 5: the square's pay, read from this tracker's pay state, which lists the squares of the problems an
+  // offer names, under the version that holds the piece; none where the tracker keeps no pay.
+  const where = holder === opened ? problem : holder.hash;
+  const payState = await reader.ask<{ squares?: (SquarePay & { problem: string; piece: string })[] }>(
+    `${trackerUrl()}pay/state`,
+  );
+  const sq = payState?.squares?.find((x) => x.problem === where && x.piece === piece) ?? null;
   return {
     url: `${trackerUrl()}r/${problem}/${piece}`,
     problem,
@@ -193,6 +214,7 @@ export async function squareView(
     verified: l?.verified ?? false,
     inherited: mark ? { ...mark, url: `${trackerUrl()}r/${mark.problem}/${piece}` } : null,
     readings,
+    pay: sq ? { status: sq.status, amount: sq.amount, root: sq.root, at: sq.at, why: sq.why } : null,
     now: later,
     link: makeLink(problem, [trackerUrl()], env.slug),
     directory: `${trackerUrl()}window?reader=window/io`,
@@ -292,6 +314,22 @@ function standsText(v: SquareView): string {
 }
 
 /** The page itself: one document, no script, nothing loaded from elsewhere. */
+/**
+ * The square's pay (QX-27 section 3), one line where the tracker lists it: what it earned and for whom, what it pays
+ * once it settles, or why it earns nothing, in the tracker's own words.
+ */
+function payText(v: SquareView): string {
+  const p = v.pay;
+  if (!p) return '';
+  const words =
+    p.status === 'earned'
+      ? `It earned ${dollars(p.amount)} under the offer on this problem (QX-27), for the author of its patch, ${p.root}, settled at ${p.at}.`
+      : p.status === 'pending'
+        ? `It pays ${dollars(p.amount)} under the offer on this problem (QX-27) to the author of its patch, ${p.root}, once it settles: its window closed with no challenge standing, and its hidden test passed where one was revealed.`
+        : `It earns nothing under the offer on this problem (QX-27): ${p.why ?? 'the tracker gives no reason'}.`;
+  return `<p class="q">${esc(words)}</p>\n`;
+}
+
 export function squarePage(v: SquareView): string {
   const title = squareTitle(v);
   const owner = v.ownerName ? `${v.ownerName} (${v.owner})` : v.owner;
@@ -345,7 +383,7 @@ a{color:#2b3f7a;overflow-wrap:anywhere}
 <p>The piece <b>${esc(v.name)}</b>, <code>${esc(v.piece)}</code>, of the problem's version <code>${esc(v.holder ?? v.problem)}</code>. Its brief, as the owner wrote it: “${esc(v.brief)}”</p>
 ${holderText(v)}<p class="state">It is ${esc(stateWords(v.state))}.${esc(grade)}${esc(verified)}</p>
 ${standsText(v)}<p class="q">${esc(v.kind)}</p>
-${nowText(v)}
+${payText(v)}${nowText(v)}
 <h2>The readings</h2>
 ${readings}
 <h2>The problem</h2>
