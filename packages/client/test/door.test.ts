@@ -55,6 +55,7 @@ describe('the Door', () => {
       'coin.ts',
       'gold.ts',
       'hidden-tests.ts',
+      'pay.ts',
       'propose.ts',
       'sharpen.ts',
       'stake.ts',

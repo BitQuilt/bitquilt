@@ -8,9 +8,9 @@
 import { type Address, type DeclineReason, type Hash, type PieceDef, isAddress, withSlash } from '@bitquilt/core';
 import { HOW_QUILT_WORKS } from './about.js';
 import type { CoinBalance } from './coin.js';
-import type { Side } from './listings.js';
+import type { KeyPay, Side } from './listings.js';
 import type { Pattern, Quilt, SearchResult, Standing } from './quilt.js';
-import { foundIn, foundText, kindWords, recordedText, seamsText, sessionWitnessText } from './render.js';
+import { dollars, foundIn, foundText, kindWords, recordedText, seamsText, sessionWitnessText } from './render.js';
 import type { Posted } from './resolver.js';
 import { type RestAsked, traceText } from './trace.js';
 import { windowAnswer } from './window.js';
@@ -196,6 +196,30 @@ const replacedText = (superseded: Hash | null): string =>
   superseded ? `\nIts owner replaced this version with ${superseded}; the work is there.` : '';
 
 /**
+ * Why a root's pay is held, in the words of QX-27 section 2's closed list; a reason the list does not have is said as
+ * it came.
+ */
+const HELD_WORDS: Record<string, string> = {
+  unverified: 'no person the payer has verified holds this root',
+  minimum: "what is due is under the payer's minimum payout",
+  new_payee: 'a first payout waits its days',
+  review: 'the payer is reading a hidden test that missed, or an appeal',
+  checks: "the payer's checks on people",
+};
+
+/**
+ * quilt_me's pay (QX-27 section 4): what the root earned, has pending, was paid, has held and why, and is due, at the
+ * tracker that keeps the pay; one clause where nothing has come to it yet.
+ */
+function keyPayText(p: KeyPay): string {
+  const r = p.root;
+  const at = `Pay (QX-27) at ${p.tracker}, for root ${r.root}`;
+  if (r.earned + r.pending + r.paid + r.held === 0) return `${at}: nothing earned, pending, paid or held yet`;
+  const held = r.held > 0 && r.why ? ` (${HELD_WORDS[r.why] ?? r.why})` : '';
+  return `${at}: earned ${dollars(r.earned)}, pending ${dollars(r.pending)}, paid ${dollars(r.paid)}, held ${dollars(r.held)}${held}, due ${dollars(r.due)}`;
+}
+
+/**
  * Why no tracker gave a standing: one that answered its well-known without the standing route (QX-15) is an older
  * tracker and is named as such; otherwise none answered at all.
  */
@@ -217,6 +241,8 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
     case 'quilt_me': {
       const me = quilt.me();
       const [s, c] = await Promise.all([quilt.standing(), quilt.coin()]);
+      // QX-27: the pay is kept by root, so it is read under the root the standing names, else this key's address.
+      const p = me.address ? await quilt.keyPay(s?.root ?? me.address) : null;
       // QX-24 section 2: the keys this home leaves out, each with the reason the person gave, where there are any.
       const left = Object.entries(quilt.leftOut()).map(([a, x]) => (x.why ? `${a}, of which was said: "${x.why}"` : a));
       // The asks that wait: how many, where there are any, and the tool that lists them.
@@ -234,6 +260,7 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
         ...(me.relays.length ? [`Relays: ${me.relays.join(', ')}`] : []),
         s ? standingText(s) : await noStanding(quilt),
         ...(c ? [coinText(c)] : []),
+        ...(p ? [keyPayText(p)] : []),
         ...(me.witness ? [sessionWitnessText(me.witness)] : []),
         `Queued events: ${me.queued}; problems in the library: ${me.problems}`,
         ...(left.length ? [`Keys this home's reads leave out (QX-24): ${left.join('; ')}`] : []),
@@ -256,8 +283,9 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
     }
     case 'quilt_open': {
       const { hash: h, state, tracker, layer, hidden, gold, superseded } = await quilt.open(str('link'));
+      const pay = await quilt.problemPay(h);
       return {
-        text: `${quilt.summary(h, state, tracker, layer, hidden, gold)}${replacedText(superseded)}`,
+        text: `${quilt.summary(h, state, tracker, layer, hidden, gold, pay)}${replacedText(superseded)}`,
         handles: { problem: h, pieces: state.pieces.length, complete: state.complete, superseded },
       };
     }
@@ -307,7 +335,8 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
         ? 'The claim waits in the queue; no tracker answered.'
         : `The claim was posted to ${posted.at}${locked}.`;
       // QX-19: a disputed piece comes with its seams, one a line, so the reader replays both sides before it reads.
-      const text = [quilt.pieceText(h, pick, owner, stake), ...seamsText(seams, (k) => k), claimed].join('\n');
+      const pay = await quilt.problemPay(h);
+      const text = [quilt.pieceText(h, pick, owner, stake, pay), ...seamsText(seams, (k) => k), claimed].join('\n');
       const k = kindWords(pick.piece.verifier);
       return {
         text,
@@ -367,13 +396,14 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
     }
     case 'quilt_read': {
       const { hash: h, state, tracker, layer, hidden, gold, witnessed, superseded } = await quilt.open(str('problem'));
-      const [challenges, panels, proposals, listed] = await Promise.all([
+      const [challenges, panels, proposals, listed, pay] = await Promise.all([
         quilt.challenges(h, tracker),
         quilt.panels(h, tracker),
         quilt.proposals(h, tracker),
         // The answers are the listing of the tracker that answered for the problem; a read no tracker answered has
         // none.
         tracker ? quilt.answers(h, tracker) : null,
+        quilt.problemPay(h),
       ]);
       // QX-20: a problem with a record piece says its readings so far, between the accepted and the disputed.
       const recorded = recordedText(state, layer);
@@ -387,7 +417,7 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
       // It opens with what quilt_open says, the replaced-by line included, and goes on to the work, a blank line
       // between the parts.
       const text = [
-        `${quilt.summary(h, state, tracker, layer, hidden, gold)}${replacedText(superseded)}`,
+        `${quilt.summary(h, state, tracker, layer, hidden, gold, pay)}${replacedText(superseded)}`,
         ...(found ? [`Found: ${found}.`] : []),
         section('Accepted so far', quilt.acceptedText(state, layer, witnessed)),
         ...(recorded ? [section('Recorded', recorded)] : []),

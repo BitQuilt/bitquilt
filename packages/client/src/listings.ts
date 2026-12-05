@@ -1,8 +1,8 @@
 /**
  * What a tracker lists, as this client reads it: a piece in the tracker's layer, a challenge, a judge panel, a proposed
- * piece, the gold summed, a takedown, a scrape; and what `open` gathers of a problem for the render module. Types, with
- * the two fixed lists that go with them, the sides of a challenge and the states that count as accepted so far: the
- * reading is in quilt.ts and the saying in render.ts, and neither imports the other for one of these.
+ * piece, the gold summed, a takedown, a scrape, the pay; and what `open` gathers of a problem for the render module.
+ * Types, with the two fixed lists that go with them, the sides of a challenge and the states that count as accepted so
+ * far: the reading is in quilt.ts and the saying in render.ts, and neither imports the other for one of these.
  */
 import type { Hash, PieceDef, PieceState, State } from '@bitquilt/core';
 
@@ -338,4 +338,66 @@ export interface Opened {
   layer?: LayerPiece[] | null;
   hidden?: Takedown | null;
   gold?: GoldCount | null;
+  /** What the problem pays (QX-27), where a tracker that keeps the pay holds an offer on it that stands. */
+  pay?: ProblemPay | null;
+}
+
+/**
+ * The pay a tracker keeps (QX-27 section 1), as its well-known names it under `pay`: the payer whose lines are kept,
+ * and every amount a whole number of cents in US dollars.
+ */
+export interface PayParams {
+  payer: string;
+  currency: 'usd';
+  unit: 'cent';
+}
+
+/**
+ * An offer as a tracker's pay state lists it (QX-27 section 5): the problem, what a square earns, the accuracy asked in
+ * basis points, the most it pays and when it ends (QX-27 section 2), and what squares have spent of it and what
+ * pending squares hold.
+ */
+export interface PayOffer {
+  problem: Hash;
+  per_square: number;
+  bar: number;
+  budget: number;
+  until: string;
+  spent: number;
+  held_for_pending: number;
+}
+
+/**
+ * A root's line in the pay state (QX-27 section 4): what it earned, has pending, was paid and has held, why it is held,
+ * from the closed list of QX-27 section 2, and what is due, earned less paid and held.
+ */
+export interface PayRoot {
+  root: string;
+  earned: number;
+  pending: number;
+  paid: number;
+  held: number;
+  why: string | null;
+  due: number;
+}
+
+/** A tracker's pay state, as this client reads it (QX-27 section 5): the parameters, the offers and the roots. */
+export interface PayState {
+  params: PayParams;
+  at: string;
+  offers: PayOffer[];
+  roots: PayRoot[];
+}
+
+/** What a problem pays: the offers on it that stand, at the tracker that keeps the pay, with the payer it names. */
+export interface ProblemPay {
+  tracker: string;
+  payer: string;
+  offers: PayOffer[];
+}
+
+/** A root's pay at the tracker that keeps it: its line, every amount 0 where it has none yet. */
+export interface KeyPay {
+  tracker: string;
+  root: PayRoot;
 }
