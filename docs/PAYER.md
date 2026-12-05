@@ -107,7 +107,7 @@ QUILT_PAYER_KEY=<hex> QUILT_PAYER_TRACKER=https://tracker.bitquilt.org/ QUILT_PA
 
 `bitquilt-payer pass` makes one pass and stops, and asks neither the endpoint's secret nor the address. `bitquilt-payer review <root> on` and `off` set the operator's mark. Before it serves or passes, the program asks the tracker's well-known document which payer it names, and stops where that is not its own key.
 
-Three things outside the code come first. The tracker names the payer: `QUILT_PAY={"payer":"<the payer's address>","currency":"usd","unit":"cent"}` on the tracker. Stripe's endpoint: in the Dashboard, an endpoint at `<QUILT_PAYER_URL>stripe` for the four Checkout events, whose signing secret is `QUILT_PAYER_STRIPE_WEBHOOK_SECRET`; on one machine, `stripe listen --forward-to localhost:8790/stripe` prints a secret for the same. And the platform profile in Stripe's Dashboard takes on losses, or Stripe makes no account. A restricted key with write on Checkout Sessions, accounts and account links, transfers and refunds, and read on PaymentIntents and the balance, is safer than a secret key.
+Three things outside the code come first. The tracker names the payer and where it listens: `QUILT_PAY={"payer":"<the payer's address>","currency":"usd","unit":"cent","url":"<QUILT_PAYER_URL>"}` on the tracker, so a reader can bind a root here (QX-27 section 1). Stripe's endpoint: in the Dashboard, an endpoint at `<QUILT_PAYER_URL>stripe` for the four Checkout events, whose signing secret is `QUILT_PAYER_STRIPE_WEBHOOK_SECRET`; on one machine, `stripe listen --forward-to localhost:8790/stripe` prints a secret for the same. And the platform profile in Stripe's Dashboard takes on losses, or Stripe makes no account. A restricted key with write on Checkout Sessions, accounts and account links, transfers and refunds, and read on PaymentIntents and the balance, is safer than a secret key.
 
 Each pass prints one line of JSON: the offers posted, the transfers sent and each root's part listed apart from them, the holds written, the refunds, the hidden misses to read, the books beside Stripe's balance, and what it left and why. Nothing it prints carries a key or says who holds a root, or which roots one person holds.
 
@@ -117,7 +117,7 @@ Each pass prints one line of JSON: the offers posted, the transfers sent and eac
 - **Sales tax and the forms for workers.** Nothing taxes the fee, and Stripe files the forms for connected accounts once its tax reporting is set in the Dashboard.
 - **`agree` and `score` pieces**, which QX-27 does not pay yet.
 - **The mirror's check** of the payer's lines (QX-27 section 6).
-- **Binding from Quilt and the hosted on-ramp.** Phase 5 gives them the words and the steps; here any client that signs as the core does can sign a statement.
+- **Binding from the hosted on-ramp.** Quilt binds a root that is its own with `quilt payee` (QX-27 section 5), and any client that signs as the core does can sign a statement; the on-ramp's addresses, and a root a person holds on a phone, wait for the next step of phase 5.
 - **Limits on its routes.** A proxy in front bounds them.
 - **Account events.** The payer reads an account's capability before each transfer, and Stripe's events about accounts are not taken.
 - **A payout that keeps failing** stays open, and its person is paid nothing else until it is done.

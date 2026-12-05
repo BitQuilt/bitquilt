@@ -1840,6 +1840,11 @@ export class Quilt {
     return paying.keyPay(this.door, root);
   }
 
+  /** This key's root bound to a person at the payer its trackers name, and the link to onboard through (pay.ts). */
+  bindPayee(email: string | null): Promise<paying.Bound> {
+    return paying.bindPayee(this.door, email, this.resolver.fetchImpl);
+  }
+
   /**
    * The accepted returns as quoted text with the signers named, and the witness beside a name where the receipt carries
    * one (render.ts, `acceptedText`).

@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@bitquilt/mirror": "workspace:*",
+    "@bitquilt/payer": "workspace:*",
     "@bitquilt/tracker": "workspace:*",
     "@types/ws": "^8.18.2",
     "ws": "^8.22.0"

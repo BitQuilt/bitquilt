@@ -350,6 +350,8 @@ export interface PayParams {
   payer: string;
   currency: 'usd';
   unit: 'cent';
+  /** Where the payer takes funds and people, its routes' address with its slash, where the tracker names one. */
+  url?: string;
 }
 
 /**

@@ -64,6 +64,9 @@ importers:
       '@bitquilt/mirror':
         specifier: workspace:*
         version: link:../mirror
+      '@bitquilt/payer':
+        specifier: workspace:*
+        version: link:../payer
       '@bitquilt/tracker':
         specifier: workspace:*
         version: link:../tracker
