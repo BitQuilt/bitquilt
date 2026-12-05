@@ -1,0 +1,27 @@
+{
+  "name": "@bitquilt/payer",
+  "version": "0.1.0",
+  "description": "The payer: holds money for problems and pays the people whose work made their squares, through Stripe Connect, and posts what it offered, paid and held on a tracker's pay log.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "bitquilt-payer": "./src/bin.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "tsx src/bin.ts"
+  },
+  "dependencies": {
+    "@bitquilt/core": "workspace:*",
+    "stripe": "23.2.0"
+  },
+  "devDependencies": {
+    "@bitquilt/tracker": "workspace:*"
+  }
+}

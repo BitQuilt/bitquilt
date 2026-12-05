@@ -1,0 +1,134 @@
+# The payer
+
+A payer holds money for problems and pays the people whose work made their squares. [QX-27](ext/QX-27.md) puts on the record what a payer offered, what each square earned by a rule anyone can run, and what the payer sent and held. The payer is the root a tracker names in its pay parameters. It holds money and is not a tracker, since a tracker keeps a record and never money ([COIN.md](COIN.md), What it is not). `packages/payer` is the reference payer, and `bitquilt-payer` its program. It moves money through Stripe Connect, in Stripe's test mode only in this version: a live key is refused, so no real money moves until the account and its terms exist. It is phase 4 of [the plan for paying for verified work](history/PAID-PLAN.md).
+
+## Stripe
+
+Stripe's implementation planner gave the setup on 4 December 2026, for a platform in the United States where posters pay the platform and the platform pays people:
+
+- **A marketplace with separate charges and transfers.** One payment funds many people, a person is paid from many payments, and dollars move only once a square's window has closed. The payer keeps its fee by sending less than it took in, and never sets an application fee.
+- **Each person is a connected account made with Accounts v2**: the recipient configuration with its `stripe_balance.stripe_transfers` capability, in the United States, as an individual, with the Express Dashboard, and the payer as the one that pays Stripe's fees and answers for losses, which separate charges and transfers ask. Stripe takes an account whose platform answers for losses only once the platform profile in the Dashboard takes them on.
+- **Stripe's hosted onboarding**, through an account link that collects up front what will be due, and the Express Dashboard through the same route once the account can take a transfer.
+- **The capability read before each transfer.** The payer reads `configuration.recipient.capabilities.stripe_balance.stripe_transfers.status` and sends a transfer only where it is `active`.
+- **Checkout for posters**, in payment mode, with no payment methods named, so Stripe offers those the Dashboard turns on. Stripe's events, and not the page a poster comes back to, make a fund paid.
+- **An idempotency key on every create**: a session under its fund, an account under its person, a transfer under its payout, a refund under its fund.
+
+`packages/payer/src/stripe.ts` is the one file that imports Stripe's library, on the API version the library pins, `2026-11-18.endive`, as `chain.ts` is the one file that imports viem ([AGENTS.md](../AGENTS.md#what-a-change-has-to-keep-true), rule 10). Each job reaches Stripe through the door it is handed, `StripeDoor` in `packages/payer/src/door.ts`, which a test replaces.
+
+## Money in
+
+A poster asks for a fund at `POST /fund` with the terms its offer will carry, `{ problem, per_square, bar, budget, until }`, and an email for Stripe's receipt where they want one (`askFund`). The terms are held to QX-27 section 2 and to the payer's own bounds: the problem is one the tracker holds; the budget with the fee is from 50 cents to $999,999.99, Stripe's bounds for one charge; and `until` is from two days to a year and a day away, so the offer still stands once a Checkout Session's day is past. The payer answers with the page of a Checkout Session for the budget and the fee.
+
+Once Stripe says the session is paid, the payer keeps the fund as paid, with the poster's email, signs the offer and posts it on the tracker's pay log (`sessionTold`). It acts on four of Stripe's events, each read again from Stripe before it acts: `checkout.session.completed` and `checkout.session.async_payment_succeeded`, where the session is paid; `checkout.session.async_payment_failed`; and `checkout.session.expired`. An event is taken once, and one whose signature does not hold is refused. The fund is read again once Stripe has answered, so an event and a pass that ask after one session at once sign one offer. A pass asks Stripe after a session no event has told of within a minute, so a lost event loses no fund. Where the tracker refuses the offer, the fund goes back whole.
+
+At the offer's end, once no square under it is pending (QX-27 section 3), what it did not spend goes back to the poster as one refund, with the fee on that part (`refundsDue`).
+
+The fee is `QUILT_PAYER_FEE` basis points of the budget, added at Checkout, and 0 unless set. The offer's rate is what a worker earns.
+
+## People
+
+A person binds a root by signing a statement with its key (`bindStatement`):
+
+1. `POST /code` answers `{ code, until }`: a code good for fifteen minutes, which the payer keeps as its hash.
+2. The person signs a statement as the core signs an envelope, over its canonical JSON (CORE.md section 1), and posts it to `POST /payee`:
+   - `{ payer, code, root, email }`, signed by the root as `sig`, for a root new to the payer: it makes a person, one connected account, with the email Stripe writes to;
+   - `{ payer, code, root, with }`, signed by the root as `sig` and by `with`, a root already bound, as `sig_to`: it binds the root to that person;
+   - `{ payer, code, root }`, signed by a root already bound: it answers a new link for its person.
+3. The payer answers `{ link, until, roots }`: every root the person has bound, and a link to its own route, `/onboard/<token>`, good for an hour. The route sends the person to Stripe's hosted onboarding, made fresh each time, or to their Express Dashboard once the account can take a transfer (`onboardingLink`). Stripe sends a person back to the same route when its own link was used or has expired, so the token is what the route knows them by. Past its hour, the person signs a new statement.
+
+A statement names the payer and a code it gave, so a statement signed once binds once, here alone. A root binds to one person, and a person binds any number of roots. A root's key speaks for its person here: anyone who holds a bound root can open its person's onboarding. Who holds a root stays with the payer: the binding is in its database alone, never on the record, at Stripe or in what a pass prints. Stripe knows a person by an id the payer makes.
+
+## Money out
+
+A pass reads the pay state, `GET /pay/state` (QX-27 section 5), and for each root what it earned and was not paid. A person is paid in one transfer for every root bound to them, and each root's `paid` line goes to the record once the transfer is sent (`decide`, `payOut`). The checks on people, in order:
+
+- **`unverified`**: a root bound to no one, or whose person's account Stripe does not say can take a transfer. All of it is held.
+- **`review`**: a person the operator marked, with `bitquilt-payer review <root> on`. All of it is held until the mark is off.
+- **`checks`**: what a root earned on a problem its person funded, known by the email the person gave being the one the poster paid with. That part is held, as far as it was not paid; what a check holds stays held. The rest is paid as below.
+- **`new_payee`**: a person's first payout waits `QUILT_PAYER_NEW_DAYS` days after Stripe first says their account can take a transfer.
+- **`minimum`**: a person whose rest comes to under `QUILT_PAYER_MINIMUM` cents waits for more.
+
+Every other person is paid the rest. A hold is written only where it changes. A payout that ends a hold writes a `held` of 0, with the reason it ends, before its `paid` line, since the door holds paid and held together to what was earned (QX-27 section 4).
+
+A payout is paid once. It is kept before its transfer, with the lines it owes the record already signed. Every line a pass writes is signed at the pay state's time, so a line's own time does not tie one root to another. Its transfer is sent under the payout's id as its idempotency key and its transfer group, and found first by its group, so a key Stripe no longer keeps, after a day, cannot send it twice. Its lines are posted from the payout as kept, in order. A pass that stops anywhere carries it on at the next pass, and a person with a payout not yet done is decided again only once it is.
+
+Dollars move only after a window closes, since QX-27 counts a square earned only once its window closed with no challenge standing. A square of a `check` piece earns for its patch's author alone, one root, so one person is paid once on a square. A pass lists the squares under the payer's offers whose hidden test missed, so the operator reads each, as [QX-26](ext/QX-26.md) section 6 asks while no one can challenge a miss. A test that no patch could pass is a question for the owner, and this version's record has no way to pay a square it missed.
+
+## The books
+
+The payer keeps double entry in its own database, one row a movement under its own key, so a movement told twice is kept once (`PayerStore`). Four accounts: `stripe`, what Stripe holds for the payer by its books; `escrow`, what is held for problems; `fees`, the payer's fees; and `stripe_fees`, Stripe's fees on payments.
+
+- A fund paid moves its budget into `stripe` from `escrow` and its fee into `stripe` from `fees`, and Stripe's fee into `stripe_fees` from `stripe` once Stripe writes it, a few seconds after the payment.
+- A payout moves its amount out of `stripe` into `escrow`.
+- A refund moves the unspent budget out of `stripe` into `escrow`, and the fee on it into `fees`.
+
+Each pass prints the books and Stripe's balance beside them, available and pending, with the difference: what moved at Stripe outside the payer, such as a test payment made by hand.
+
+## Routes
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/` | The parameters it pays by: its root, the tracker, the currency and unit, the minimum, the days a first payout waits, and the fee |
+| `POST` | `/fund` | A fund asked for: `{ fund, url, amount }`, the page of its Checkout Session |
+| `GET` | `/funded` | What a poster reads after Checkout, as plain text |
+| `POST` | `/stripe` | Stripe's events, held to their signature |
+| `POST` | `/code` | A code for a statement to sign |
+| `POST` | `/payee` | A statement taken: the link to onboard through |
+| `GET` | `/onboard/<token>` | Stripe's onboarding, or the Express Dashboard, made fresh |
+| `GET` | `/onboarded` | What a person reads after onboarding, as plain text |
+
+A refusal is `{ error }` with the reason, and a body is held to 256 KiB.
+
+## Where it runs
+
+On a machine that holds its key, Stripe's key and its database, and never on a runner's machine, which runs strangers' code. It may run beside the tracker that names it, which keeps the record and never money. Its database says who holds each root, so it is kept and backed up as the money's records are.
+
+## Running one
+
+`bitquilt-payer` reads these names, which [.env.example](../.env.example) lists:
+
+| Name | What it is |
+| --- | --- |
+| `QUILT_PAYER_KEY` | The payer's key, 64 hex characters; the tracker's `QUILT_PAY` names its address |
+| `QUILT_PAYER_TRACKER` | The tracker whose pay log it writes and reads |
+| `QUILT_PAYER_STRIPE_KEY` | Stripe's secret or restricted key for test mode; a live key is refused |
+| `QUILT_PAYER_STRIPE_WEBHOOK_SECRET` | The signing secret of Stripe's endpoint at `<QUILT_PAYER_URL>stripe`; serving asks it |
+| `QUILT_PAYER_URL` | The address posters and people reach it at; serving asks it |
+| `QUILT_PAYER_PORT` | The port its routes listen on, 8790 unless set |
+| `QUILT_PAYER_DB` | Its database, `payer.db` unless set |
+| `QUILT_PAYER_MINIMUM` | The least a person is sent at once, in cents, 1000 unless set |
+| `QUILT_PAYER_NEW_DAYS` | The days a first payout waits, 7 unless set |
+| `QUILT_PAYER_FEE` | The fee on a fund's budget, in basis points, 0 unless set |
+| `QUILT_PAYER_EVERY` | Seconds between passes while serving, 86400 unless set; 0 makes none |
+
+```bash
+QUILT_PAYER_KEY=<hex> QUILT_PAYER_TRACKER=https://tracker.bitquilt.org/ QUILT_PAYER_STRIPE_KEY=<key> QUILT_PAYER_STRIPE_WEBHOOK_SECRET=<secret> QUILT_PAYER_URL=https://payer.example.org/ npx tsx packages/payer/src/bin.ts serve
+```
+
+`bitquilt-payer pass` makes one pass and stops, and asks neither the endpoint's secret nor the address. `bitquilt-payer review <root> on` and `off` set the operator's mark. Before it serves or passes, the program asks the tracker's well-known document which payer it names, and stops where that is not its own key.
+
+Three things outside the code come first. The tracker names the payer: `QUILT_PAY={"payer":"<the payer's address>","currency":"usd","unit":"cent"}` on the tracker. Stripe's endpoint: in the Dashboard, an endpoint at `<QUILT_PAYER_URL>stripe` for the four Checkout events, whose signing secret is `QUILT_PAYER_STRIPE_WEBHOOK_SECRET`; on one machine, `stripe listen --forward-to localhost:8790/stripe` prints a secret for the same. And the platform profile in Stripe's Dashboard takes on losses, or Stripe makes no account. A restricted key with write on Checkout Sessions, accounts and account links, transfers and refunds, and read on PaymentIntents and the balance, is safer than a secret key.
+
+Each pass prints one line of JSON: the offers posted, the transfers sent and each root's part listed apart from them, the holds written, the refunds, the hidden misses to read, the books beside Stripe's balance, and what it left and why. Nothing it prints carries a key or says who holds a root, or which roots one person holds.
+
+## What this version does not do
+
+- **Real money.** A live key is refused until the account, its terms and a lawyer's reading exist (PAID-PLAN.md, Outside the code).
+- **Sales tax and the forms for workers.** Nothing taxes the fee, and Stripe files the forms for connected accounts once its tax reporting is set in the Dashboard.
+- **`agree` and `score` pieces**, which QX-27 does not pay yet.
+- **The mirror's check** of the payer's lines (QX-27 section 6).
+- **Binding from Quilt and the hosted on-ramp.** Phase 5 gives them the words and the steps; here any client that signs as the core does can sign a statement.
+- **Limits on its routes.** A proxy in front bounds them.
+- **Account events.** The payer reads an account's capability before each transfer, and Stripe's events about accounts are not taken.
+- **A payout that keeps failing** stays open, and its person is paid nothing else until it is done.
+
+## Tests
+
+- `packages/payer/test/money-in.test.ts`: a fund's terms held to the record's rules and the payer's bounds; a Checkout Session for the budget and the fee; a forged event refused; the offer on the record once Stripe says the fund is paid, once however often Stripe tells it; an event and a pass that read one session at once signing one offer; a session no event told of read by the pass, and an expired one closed; the books; the unspent part of an offer sent back at its end, with its fee, once; and a fund whose offer the tracker refused sent back whole.
+- `packages/payer/test/people.test.ts`: a code kept by its hash; the statements refused; a person and an account made from a new root, the code taken once; a second root bound by two signatures, and another person's root refused; and the link to onboarding, then to the Express Dashboard, then gone past its hour.
+- `packages/payer/test/money-out.test.ts`: a person paid in one transfer for their roots; `unverified`, `new_payee`, `minimum`, `checks` and `review`, each held and, where it ends, ended before the paid line; a second pass that sends and writes nothing; a payout carried to its end once, through a failed transfer, a lost answer and a tracker that did not take its lines; and every paid line of a pass signed at the pay state's time.
+- `packages/payer/test/record.test.ts`: the payer's reasons held to the tracker's closed list, the pay state's shape, the payer a tracker names, and a refused line told from an unanswered one.
+- `packages/payer/test/server.test.ts`: the parameters, the plain lines a person reads, an event not acted on, a body past its bound, and a route it does not have.
+- `packages/payer/test/env.test.ts`: the environment, and a live key refused.
+- `packages/payer/test/stripe.test.ts`: Stripe's events held to their signature with no network; and, where the BitQuilt sandbox's test key is in the Keychain under `bitquilt-payer-stripe-secret-test`, the door against the sandbox, each part skipped where the sandbox cannot take it yet.
+- `packages/payer/test/tripwire.test.ts`: Stripe's library imported in `stripe.ts` and in no other file.

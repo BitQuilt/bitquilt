@@ -119,6 +119,20 @@ export {
   type CreditLine,
 } from './coin.js';
 export { type Credit, type Move, creditedRoots } from '@bitquilt/core';
+export {
+  PAY,
+  PAY_LOG,
+  PAY_EVENTS,
+  HELD_WHY,
+  payLayer,
+  payParamsProblems,
+  payEventRefusal,
+  type PayParams,
+  type PayState,
+  type PayOffer,
+  type PaySquare,
+  type PayRoot,
+} from './pay.js';
 export { HIDE, WHY_MAX, hideBodyProblems, hiddenNow, type Hidden } from './hide.js';
 export {
   SEEDING,
