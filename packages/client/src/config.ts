@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   type Address,
+  CAPABILITIES,
   type Capability,
   addressOf,
   isPhrase,
@@ -67,6 +68,17 @@ export function loadConfig(home = quiltHome()): Config {
   if (!Array.isArray(config.relays)) config.relays = [];
   if (process.env.QUILT_PORT_PAGE) config.port = Number(process.env.QUILT_PORT_PAGE);
   if (process.env.QUILT_MODEL) config.model = process.env.QUILT_MODEL;
+  // What a run can do for a piece, in place of the config's: QUILT_CAN, the capabilities comma separated, a word that
+  // is none of them left out, so a slip narrows what is claimed and never widens it. A house worker sets it to web and
+  // files (examples/worker-loop.mjs, `WORKER_CAN`): it answers with one call to its model and runs no code, so its
+  // claims leave out the shell and no check or score piece is handed to it (docs/DEPLOY.md, The house second opinion).
+  const can = process.env.QUILT_CAN?.trim();
+  if (can) {
+    config.can = can
+      .split(',')
+      .map((c) => c.trim())
+      .filter((c): c is Capability => (CAPABILITIES as readonly string[]).includes(c));
+  }
   // A run while away (away.ts, QUILT_AWAY): nobody is at the keyboard, so the claims leave out the person capability
   // and a piece that wants one is not offered. They leave out the shell too: the run is offered Quilt's tools alone,
   // and a run nobody watches never runs a stranger's code, so a check or score piece is not offered (docs/RUNNER.md).

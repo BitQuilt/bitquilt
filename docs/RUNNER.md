@@ -12,7 +12,7 @@ Then it runs the owner's hidden tests ([QX-26](ext/QX-26.md) section 3). A track
 
 ## Who works a code piece
 
-A `check` piece asks the shell, and `next` hands a piece only to a client that says it can do what the piece asks (CORE.md section 7). Claude Code or Codex with the connector, with its person there, can: it clones the repository at `base`, works there, and hands back the diff. A hosted address says it can do `web` alone, and a run while away leaves the shell out, since it is offered Quilt's tools alone and a run nobody watches never runs a stranger's code (`loadConfig` in `packages/client/src/config.ts`). Neither is handed a code piece.
+A `check` piece asks the shell, and `next` hands a piece only to a client that says it can do what the piece asks (CORE.md section 7). Claude Code or Codex with the connector, with its person there, can: it clones the repository at `base`, works there, and hands back the diff. A hosted address says it can do `web` alone, a house worker says `web` and `files` (`QUILT_CAN`, which `examples/worker-loop.mjs` sets for every call it makes), since it answers with one call to its model and runs no code, and a run while away leaves the shell out, since it is offered Quilt's tools alone and a run nobody watches never runs a stranger's code (`loadConfig` in `packages/client/src/config.ts`). None of them is handed a code piece.
 
 ## The tree
 

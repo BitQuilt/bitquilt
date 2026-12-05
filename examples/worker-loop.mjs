@@ -26,6 +26,11 @@
  * --max pieces in the run; this is the house second opinion (docs/DEPLOY.md). The tracker asked is the first in
  * QUILT_TRACKERS, else the first the CLI's own config names.
  *
+ * Every CLI call says what a worker can do, web and files (QUILT_CAN, `WORKER_CAN`): a worker runs no code, so a check
+ * or score piece, which asks the shell and waits on runs of its patch rather than a second reading, is never handed to
+ * it. Until 5 December 2026 the CLI said the config's default, the shell among it, and both houses claimed the first
+ * code problem's first returned piece seconds after its reveal.
+ *
  * The CLI is `quilt` on the PATH, or the command in QUILT_BIN; in the repository, `pnpm -s --filter quilt start` works.
  */
 import { execFileSync } from 'node:child_process';
@@ -310,6 +315,24 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 export const quiet = /nothing to verify|nothing for this key|nothing to do/;
 
 /**
+ * What a worker can do for a piece, as its claims say it (QUILT_CAN): the web its model searches and fetches, and the
+ * evidence file it is given. It runs no code, so the shell is left out, and no check or score piece, whose square two
+ * runs of its patch make (docs/RUNNER.md), is handed to it (docs/DEPLOY.md, The house second opinion).
+ */
+export const WORKER_CAN = 'web,files';
+
+/**
+ * The environment the loop runs the CLI in: this one with no model's key in it, what a worker can do, and the second
+ * opinion's switch when it is asked for.
+ */
+export function cliEnv(base, o) {
+  const env = { ...base, QUILT_CAN: WORKER_CAN, ...(o.secondOnly ? { QUILT_NEXT_ONLY: 'verify' } : {}) };
+  delete env.OPENAI_API_KEY;
+  delete env.ANTHROPIC_API_KEY;
+  return env;
+}
+
+/**
  * The whole run for one vendor: `ask({ piece, schema, evidence, note, model, key })` answers one piece in the schema's
  * shape, and everything around it is here. Exits 2 on a missing key or problem.
  */
@@ -326,10 +349,7 @@ export async function runWorker({ vendor, keyName, defaultModel, ask, file }) {
   const evidence = o.evidenceFile ? readFileSync(o.evidenceFile, 'utf8') : '';
   const evidenceNorm = norm(evidence);
   const bin = (process.env.QUILT_BIN ?? 'quilt').split(' ');
-  // The CLI's environment is this one, with the second opinion's switch added when asked for; no key goes to it.
-  const env = { ...process.env, ...(o.secondOnly ? { QUILT_NEXT_ONLY: 'verify' } : {}) };
-  delete env.OPENAI_API_KEY;
-  delete env.ANTHROPIC_API_KEY;
+  const env = cliEnv(process.env, o);
   const quilt = (...a) =>
     execFileSync(bin[0], [...bin.slice(1), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env });
   /**
