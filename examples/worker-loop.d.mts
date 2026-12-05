@@ -16,6 +16,13 @@ export interface WorkerArgs {
   all: boolean;
 }
 export function parseArgs(args: string[], defaultModel: string): WorkerArgs;
+/** What a worker's claims say it can do (QUILT_CAN): web and files, and never the shell. */
+export const WORKER_CAN: string;
+/** The environment the loop runs the CLI in: no model's key, what a worker can do, the second opinion's switch. */
+export function cliEnv(
+  base: Record<string, string | undefined>,
+  o: { secondOnly: boolean },
+): Record<string, string | undefined>;
 /** A stop (SIGTERM) as the loop reads it between pieces: the piece in hand is finished and no other taken. */
 export function stopOn(signals?: { once(event: 'SIGTERM', listener: () => void): unknown }): { asked: boolean };
 /** The piece as `quilt next --json` hands it (render.ts, handedJson), or null where it has no schema with fields. */

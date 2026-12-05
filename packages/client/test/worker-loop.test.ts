@@ -3,9 +3,13 @@
  * prints, the answer's schema, the model's words, the cleaning and the rests before a return is signed, and the stop
  * between pieces. Then the words the loop reads from the CLI when a command stops, taken from the gate's, the schema's
  * and Quilt.next's own messages, so a change to those words fails here and does not quietly change what a house does.
+ * Last, what the CLI the loop drives says it can do, web and files, so no check piece is handed to a worker, which runs
+ * no code (docs/DEPLOY.md, The house second opinion).
  */
 import { EventEmitter } from 'node:events';
+import { writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Hash,
@@ -19,6 +23,8 @@ import {
 import {
   REST_ASK,
   RESTS,
+  WORKER_CAN,
+  cliEnv,
   fit,
   gateRefusal,
   instruction,
@@ -34,10 +40,11 @@ import {
   takeRests,
   traceSaid,
 } from '../../../examples/worker-loop.mjs';
+import { type Config, DEFAULT_CONFIG, loadConfig } from '../src/config.js';
 import type { Seam } from '../src/listings.js';
 import type { Quilt } from '../src/quilt.js';
 import { handedJson, seamsText } from '../src/render.js';
-import { quiltOver, startTracker, verifying } from './helpers.js';
+import { quiltOver, startTracker, tempHome, verifying } from './helpers.js';
 
 /** A piece as `quilt next --json` prints it, made by the client's own function and read back as the loop reads it. */
 function handed(
@@ -403,5 +410,88 @@ describe('the words the loop reads, from the sources that say them', () => {
       expect(gateRefusal(s)).toBeNull();
       expect(schemaRefusal(s)).toBeNull();
     }
+  });
+});
+
+/**
+ * What a worker can do (docs/DEPLOY.md, The house second opinion): every CLI call the loop makes says web and files
+ * (QUILT_CAN), which `loadConfig` reads in place of the home's own list, so a check piece, which asks the shell and
+ * waits on runs of its patch rather than a second reading, is not handed to a worker under the house's switch, and a
+ * client that says it has the shell is handed it.
+ */
+describe('what a worker can do', () => {
+  const PATCH = 'diff --git a/value.txt b/value.txt\n--- a/value.txt\n+++ b/value.txt\n@@ -1 +1 @@\n-a\n+b\n';
+  let server: Server;
+  let base: string;
+  let problem: Hash, fix: Hash;
+
+  /** The capabilities `loadConfig` reads from a home whose config says web, files and shell, under these names. */
+  function canUnder(names: Record<string, string>): Config['can'] {
+    const home = tempHome('quilt-can-');
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...DEFAULT_CONFIG, can: ['web', 'files', 'shell'] }));
+    const before = Object.fromEntries(Object.keys(names).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, names);
+    try {
+      return loadConfig(home).can;
+    } finally {
+      for (const [k, v] of Object.entries(before)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  }
+
+  beforeAll(async () => {
+    ({ server, base } = await startTracker());
+    const mk = quiltOver(base);
+    problem = (
+      await mk(9).publish({
+        title: 'One function to fix',
+        done_when: 'Its check passes.',
+        slug: 'one-fix',
+        pieces: {
+          fix: {
+            verifier: 'check',
+            requires: ['shell'],
+            brief: 'Make the function do what its comment says.',
+            workspace: { repo: 'https://example.org/r', base: 'abc' },
+            check: { file: 'checks/c' },
+          },
+        },
+      })
+    ).hash;
+    // A person's AI returns a patch, so the piece waits in needs_verify with a reading on it: the house's pool.
+    const author = mk(2, 'anthropic/claude');
+    fix = (await author.open(problem)).state.pieces[0]!.piece.hash;
+    await author.return(problem, fix, { patch: PATCH });
+  });
+  afterAll(() => new Promise<void>((done) => server.close(() => done())));
+
+  it("runs the CLI saying web and files, with no model's key and the second opinion's switch when asked for", () => {
+    const env = { PATH: '/bin', QUILT_HOME: '/h', ANTHROPIC_API_KEY: 'a', OPENAI_API_KEY: 'o' };
+    expect(cliEnv(env, { secondOnly: true })).toEqual({
+      PATH: '/bin',
+      QUILT_HOME: '/h',
+      QUILT_CAN: 'web,files',
+      QUILT_NEXT_ONLY: 'verify',
+    });
+    expect(cliEnv(env, { secondOnly: false })).toEqual({ PATH: '/bin', QUILT_HOME: '/h', QUILT_CAN: 'web,files' });
+    expect(WORKER_CAN.split(',')).not.toContain('shell');
+  });
+
+  it("reads QUILT_CAN in place of the config's list, a word that is no capability left out, and an away run's rule after it", () => {
+    expect(canUnder({ QUILT_CAN: WORKER_CAN })).toEqual(['web', 'files']);
+    expect(canUnder({ QUILT_CAN: ' web , wings ' })).toEqual(['web']);
+    expect(canUnder({ QUILT_CAN: 'wings' })).toEqual([]);
+    expect(canUnder({ QUILT_CAN: ' ' })).toEqual(['web', 'files', 'shell']);
+    expect(canUnder({ QUILT_CAN: 'web,shell,person', QUILT_AWAY: '/h/away.json' })).toEqual(['web']);
+  });
+
+  it('hands a worker no check piece waiting on runs, and hands it to a client that says it has the shell', async () => {
+    const mk = quiltOver(base, { can: canUnder({ QUILT_CAN: WORKER_CAN }) });
+    await expect(verifying(() => mk(3, 'openai/gpt-6-luna').next(problem))).rejects.toThrow(quiet);
+    const handed = await verifying(() => quiltOver(base)(4, 'openai/gpt-6-luna').next(problem));
+    expect(handed.pick.piece.hash).toBe(fix);
+    expect(handed.pick.requires).toEqual(['shell']);
   });
 });

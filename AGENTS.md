@@ -94,7 +94,7 @@ Quilt. The package and the executable share the name. `quilt.ts` is the one thin
 | `src/bin.ts` | The command line: every verb of quilt, the MCP server over stdio among them, and the usage that lists them | QX-15; QX-16; QX-17; QX-19; QX-22; QX-23 section 5; QX-25 sections 1 and 5; QX-26 section 1 |
 | `src/chains.ts` | The node's store of chained logs, envelopes and blobs, of which a home's cache folder is one (`Chains`, `FileChains`) | NODE.md section 2 |
 | `src/coin.ts` | The coin as a client sees it: where it lives, what this key holds, and pay, transfer and redeem through the Door (`coinAt`, `pay`, `transfer`, `redeem`) | QX-17 section 9 |
-| `src/config.ts` | The home's folder: the key readable by the person alone, the config of trackers and mirrors, the queue, and the twelve words kept until shown (`quiltHome`, `loadConfig`, `loadKey`) | |
+| `src/config.ts` | The home's folder: the key readable by the person alone, the config of trackers and mirrors and of what this client can do, with the environment's word over it, the queue, and the twelve words kept until shown (`quiltHome`, `loadConfig`, `loadKey`) | |
 | `src/door.ts` | The `Door` a Quilt hands `coin.ts`, `gold.ts`, `hidden-tests.ts`, `stake.ts`, `sharpen.ts`, `trace.ts` and `propose.ts`: the key, the signing and the posting, the trackers, and three acts of the Quilt's own | |
 | `src/gold.ts` | The owner's gold as a client keeps it: answers committed blind, revealed piece by piece, and the reveals due (`commitGold`, `revealGold`, `revealDue`) | QX-16 section 8 |
 | `src/hidden-tests.ts` | The owner's hidden tests as a client keeps them: tests kept back from a code piece, committed blind with each piece and path, kept in the library, and revealed through the Door once a patch makes the square, the test's bytes put first (`commitHiddenTests`, `revealHiddenTest`, `revealTestsDue`, `testPathProblem`) | QX-26 sections 1 and 2 |
@@ -228,7 +228,7 @@ The house workers, which work pieces with no person beside them; the patterns be
 | --- | --- | --- |
 | `worker-claude.mjs` | A worker on a Claude API key: the one call to the model, with search and fetch where no evidence is given (`ask`) | DEPLOY.md, The house second opinion |
 | `worker-loop.d.mts` | The types of `worker-loop.mjs`, for the test beside the client (`runWorker`) | |
-| `worker-loop.mjs` | The loop every worker shares: the flags, the CLI, the piece as next hands it, the schema, the quote check, the rests, and every problem waiting on a second reading (`runWorker`) | DEPLOY.md, The house second opinion; QX-19 section 4 |
+| `worker-loop.mjs` | The loop every worker shares: the flags, the CLI and what its claims say a worker can do, web and files and never the shell, the piece as next hands it, the schema, the quote check, the rests, and every problem waiting on a second reading (`runWorker`, `cliEnv`) | DEPLOY.md, The house second opinion; QX-19 section 4 |
 | `worker-openai.mjs` | A worker on an OpenAI key: the one call through the Responses API, with web search where no evidence is given (`ask`) | DEPLOY.md, The house second opinion |
 
 ### Around the packages
