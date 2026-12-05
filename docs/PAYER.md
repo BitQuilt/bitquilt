@@ -117,7 +117,7 @@ Each pass prints one line of JSON: the offers posted, the transfers sent and eac
 - **Sales tax and the forms for workers.** Nothing taxes the fee, and Stripe files the forms for connected accounts once its tax reporting is set in the Dashboard.
 - **`agree` and `score` pieces**, which QX-27 does not pay yet.
 - **The mirror's check** of the payer's lines (QX-27 section 6).
-- **Binding from the hosted on-ramp.** Quilt binds a root that is its own with `quilt payee` (QX-27 section 5), and any client that signs as the core does can sign a statement; the on-ramp's addresses, and a root a person holds on a phone, wait for the next step of phase 5.
+- **Binding from the hosted on-ramp.** Quilt binds a root that is its own with `quilt payee` and from its page (QX-27 section 5), and any client that signs as the core does can sign a statement; the on-ramp's addresses, and a root a person holds on a phone, wait for the next step of phase 5.
 - **Limits on its routes.** A proxy in front bounds them.
 - **Account events.** The payer reads an account's capability before each transfer, and Stripe's events about accounts are not taken.
 - **A payout that keeps failing** stays open, and its person is paid nothing else until it is done.

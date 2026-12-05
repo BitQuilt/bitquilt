@@ -398,8 +398,13 @@ export interface ProblemPay {
   offers: PayOffer[];
 }
 
-/** A root's pay at the tracker that keeps it: its line, every amount 0 where it has none yet. */
+/**
+ * A root's pay at the tracker that keeps it: its line, every amount 0 where it has none yet, with the payer the tracker
+ * names and, where it gives one, the payer's address.
+ */
 export interface KeyPay {
   tracker: string;
+  payer: string;
+  url?: string;
   root: PayRoot;
 }
