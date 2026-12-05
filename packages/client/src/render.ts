@@ -39,6 +39,8 @@ import {
   type LayerPiece,
   type Opened,
   type PanelListing,
+  type PayOffer,
+  type ProblemPay,
   type ProposalListing,
   type RoomListing,
   type Seam,
@@ -334,6 +336,7 @@ export function summary(opened: Opened, fallbackTrackers: string[]): string {
     kindsText(state),
     stakeText(layer),
     goldText(layer, opened.gold ?? null),
+    payText(opened.pay ?? null),
     legendText(),
     tracker ? `Answered by ${tracker}.` : 'Answered from the cache or a mirror.',
     hidden
@@ -344,11 +347,53 @@ export function summary(opened: Opened, fallbackTrackers: string[]): string {
   return lines.filter(Boolean).join('\n');
 }
 
+/** Whole cents said as US dollars, as the pay keeps every amount (QX-27 section 1): $1,234.50. */
+export function dollars(cents: number): string {
+  return `$${Math.floor(cents / 100).toLocaleString('en-US')}.${String(cents % 100).padStart(2, '0')}`;
+}
+
+/** What is left of an offer's budget once what squares spent and what pending squares hold are taken out. */
+const leftOf = (o: PayOffer): number => Math.max(0, o.budget - o.spent - o.held_for_pending);
+
+/** The accuracy an offer asks of a square's author (QX-27 section 3), or nothing where it asks none. */
+const barText = (o: PayOffer): string =>
+  o.bar > 0 ? `, from an author whose accuracy on the problem's hidden tests is ${o.bar / 100}% or more` : '';
+
+/**
+ * What a paid problem pays (QX-27 sections 2 and 3), as the tracker that keeps the pay lists its standing offers: a
+ * line for each, or nothing where none stands. "A square takes its rate from the earliest offer received at or before
+ * the set's completion that stands past it and has budget left", and earns "once the square settled, its window closed
+ * with no challenge standing and its hidden test, where one was revealed, passed". It says what a square pays and to
+ * whom, and asks no one to work for it (AGENTS.md rule 3).
+ */
+export function payText(pay: ProblemPay | null): string {
+  if (!pay) return '';
+  return pay.offers
+    .map(
+      (o) =>
+        `Pays (QX-27): ${dollars(o.per_square)} for each square of a check piece, to the author of its patch once the square settles, its window closed with no challenge standing and its hidden test passed where one was revealed${barText(o)}; ${dollars(leftOf(o))} of ${dollars(o.budget)} left, until ${o.until.slice(0, 10)}, held by the payer ${pay.payer} that ${pay.tracker} names.`,
+    )
+    .join('\n');
+}
+
+/**
+ * What a piece's square pays (QX-27 section 3), where the piece is a check piece of a paid problem: the rate of the
+ * earliest standing offer with budget left for it, or that no offer has budget left for another square. Nothing for any
+ * other kind, which this version of the pay does not pay.
+ */
+export function piecePayText(pay: ProblemPay | null, verifier: string): string {
+  if (!pay || verifier !== 'check') return '';
+  const o = pay.offers.find((x) => leftOf(x) >= x.per_square);
+  if (!o) return 'The offers on this problem (QX-27) have no budget left for another square.';
+  return `Its square pays ${dollars(o.per_square)} (QX-27) to the author of its patch once it settles, its window closed with no challenge standing and its hidden test passed where one was revealed${barText(o)}, while the offer's budget lasts: ${dollars(leftOf(o))} of ${dollars(o.budget)} left.`;
+}
+
 /**
  * The piece said as text: its kind and how strongly that kind earns a square, the brief as the author's quoted words,
- * the schema, what it requires, the lease, and the stake where one is asked.
+ * the schema, what it requires, the lease, the stake where one is asked, and what its square pays where the problem
+ * pays.
  */
-export function pieceText(hash: Hash, pick: Pick, owner: string, stake = 0): string {
+export function pieceText(hash: Hash, pick: Pick, owner: string, stake = 0, pay: ProblemPay | null = null): string {
   const k = kindWords(pick.piece.verifier);
   const lines = [
     `Piece ${pick.piece.name} (${pick.piece.hash}) of problem ${hash}, verifier ${pick.piece.verifier}, state ${pick.state.replace('_', ' ')}.`,
@@ -362,6 +407,7 @@ export function pieceText(hash: Hash, pick: Pick, owner: string, stake = 0): str
     stake > 0
       ? `It asks a stake of ${stake} (QX-15): that much of this key's standing is locked behind the claim until the piece's window closes, and forfeited if the acceptance is struck.`
       : '',
+    piecePayText(pay, pick.piece.verifier),
   ];
   return lines.filter(Boolean).join('\n');
 }

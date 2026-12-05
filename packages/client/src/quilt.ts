@@ -52,7 +52,9 @@ import {
   type LayerPiece,
   type Opened,
   type AnswerListing,
+  type KeyPay,
   type PanelListing,
+  type ProblemPay,
   type ProposalListing,
   type RoomListing,
   type Scrape,
@@ -66,6 +68,7 @@ import {
 import { type AnnouncedWork, NO_WORK, announcementEvent, postToRelays, searchRelays } from './relay.js';
 import type { Library } from './library.js';
 import { readAlone } from './offline.js';
+import * as paying from './pay.js';
 import { type PostLog, type Posted, type Resolver, askJson } from './resolver.js';
 import { inParallel } from './pool.js';
 import * as proposing from './propose.js';
@@ -1817,13 +1820,24 @@ export class Quilt {
     layer: LayerPiece[] | null = null,
     hidden: Takedown | null = null,
     gold: GoldCount | null = null,
+    pay: ProblemPay | null = null,
   ): string {
-    return summary({ hash, state, tracker, layer, hidden, gold }, this.config.trackers);
+    return summary({ hash, state, tracker, layer, hidden, gold, pay }, this.config.trackers);
   }
 
   /** The piece said as text, as quilt_next answers it (render.ts, `pieceText`). */
-  pieceText(hash: Hash, pick: Pick, owner: string, stake = 0): string {
-    return pieceText(hash, pick, owner, stake);
+  pieceText(hash: Hash, pick: Pick, owner: string, stake = 0, pay: ProblemPay | null = null): string {
+    return pieceText(hash, pick, owner, stake, pay);
+  }
+
+  /** What a problem pays (QX-27), at the first of its trackers that keeps the pay and holds an offer on it (pay.ts). */
+  problemPay(problem: Hash): Promise<ProblemPay | null> {
+    return paying.problemPay(this.door, problem);
+  }
+
+  /** A root's pay (QX-27) at the first of this client's trackers that keeps the pay (pay.ts). */
+  keyPay(root: Address): Promise<KeyPay | null> {
+    return paying.keyPay(this.door, root);
   }
 
   /**
