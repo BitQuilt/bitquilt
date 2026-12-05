@@ -147,7 +147,7 @@ The tracker and the client in one process: the connector mounted beside the trac
 | `src/products.ts` | The products the on-ramp can witness: each one's callbacks, origins and published ranges (`PRODUCTS`, `productOf`) | QX-18 section 2 |
 | `src/sentence.ts` | The sentence a brief lacks, asked of the vendor the environment names, for the owners' turn (`vendorSentence`) | QX-19 section 4 |
 | `src/sheet-page.ts` | The page a browser gets at a hosted address: the person's sheet (`SHEET_PAGE`) | |
-| `src/square-page.ts` | The page of one square at `/r/<problem>/<piece>`, gathered and built on the server, every word escaped and no script, an inherited piece's with the problem where its square stands, and under a reading that counts for nothing the reason (`squareView`, `squarePage`) | CORE.md section 6; QX-23 section 2; READING.md section 3 |
+| `src/square-page.ts` | The page of one square at `/r/<problem>/<piece>`, gathered and built on the server, every word escaped and no script, an inherited piece's with the problem where its square stands, under a reading that counts for nothing the reason, and what the square pays or earned where the tracker keeps the pay (`squareView`, `squarePage`) | CORE.md section 6; QX-23 section 2; QX-27 sections 3 and 5; READING.md section 3 |
 
 ### `packages/node` (`@bitquilt/node`)
 
@@ -301,7 +301,7 @@ What a person or a model reads lives in seventeen places, each held by the tests
 - the tracker's refusals, the reason its door gives with `Refusal` (`http.ts`) in `tracker.ts`, `admit.ts`, `views.ts` and `hand.ts` and the `why` a layer's check returns, which reach a model inside a tool's result or error (`Refused by` in `tools.ts`), held by `packages/tracker/test`, which asserts many of them, and by review for the rest;
 - the page in `packages/client/page/index.html`, held by `page.test.ts`, and its room by `room-screens.test.ts`;
 - the card in `packages/client/window/`, held by `window.test.ts`, and its room by `room-screens.test.ts`;
-- the hosted on-ramp's four pages in `packages/hosted/src` (`authorize-page.ts`, `join-page.ts`, `sheet-page.ts` and `square-page.ts`), held by `packages/hosted/test/hosted.test.ts` and `oauth.test.ts`;
+- the hosted on-ramp's four pages in `packages/hosted/src` (`authorize-page.ts`, `join-page.ts`, `sheet-page.ts` and `square-page.ts`), held by `packages/hosted/test/hosted.test.ts` and `oauth.test.ts`, and the square page's pay by `square-pay.test.ts`;
 - the payer's lines to a person after Checkout and after onboarding, and the refusals of its routes, in `packages/payer/src/server.ts`, `money-in.ts` and `people.ts`, held by `packages/payer/test/server.test.ts`, `money-in.test.ts` and `people.test.ts`;
 - what the away run tells its agent, `awayPrompt` in `away.ts`, held by `away.test.ts`;
 - the house workers' prompts in `examples/worker-*.mjs`: the question and the instruction in `worker-loop.mjs`, held by `packages/client/test/worker-loop.test.ts`, and each vendor's sentence for a piece with no evidence, by review;
