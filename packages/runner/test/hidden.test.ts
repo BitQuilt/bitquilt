@@ -95,7 +95,9 @@ async function words(): Promise<Record<string, [string, string | null]>> {
   return Object.fromEntries(s.pieces.map((p) => [p.name, [p.state, p.hidden_test]]));
 }
 
-describe("a runner and the owner's hidden tests", () => {
+// A runner runs on Linux or macOS (docs/RUNNER.md, Where it runs): a check runs through sh, so on Windows this is
+// skipped.
+describe.skipIf(process.platform === 'win32')("a runner and the owner's hidden tests", () => {
   it('runs each revealed test on the accepted patch, and two runs decide it', async () => {
     expect(await words()).toEqual({
       pass: ['accepted_provisional', 'pending'],

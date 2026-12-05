@@ -61,7 +61,8 @@ function treeWith(body: string): string {
   return dir;
 }
 
-describe.skipIf(!docker)('a check in Docker', () => {
+// A runner's Docker runs Linux images (docs/RUNNER.md, Where it runs); a Windows host's Docker runs Windows ones.
+describe.skipIf(!docker || process.platform === 'win32')('a check in Docker', () => {
   const box = dockerSandbox();
 
   it('says the exit as the check gave it', async () => {

@@ -70,7 +70,9 @@ const options = (secret: Uint8Array): RunnerOptions => ({
 
 const piece = (name: string): Hash => pieces.get(name)!;
 
-describe('the runner', () => {
+// A runner runs on Linux or macOS (docs/RUNNER.md, Where it runs): a check runs through sh, so on Windows this is
+// skipped.
+describe.skipIf(process.platform === 'win32')('the runner', () => {
   it('runs a patch, and a second runner from an unrelated root makes the square', async () => {
     await handIn(tracker.base, problem, piece('fix'), WORKER, FIX);
     const first = await runPass(options(RUNNER_A));
