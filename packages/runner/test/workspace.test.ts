@@ -24,7 +24,8 @@ describe('a check file path', () => {
     expect(checkPathProblem('.')).toBe('the check file is not inside the workspace');
   });
 
-  it('lays over its folder, or itself at the root', () => {
+  // A runner runs on Linux or macOS (docs/RUNNER.md, Where it runs), where a path in the tree is written with slashes.
+  it.skipIf(process.platform === 'win32')('lays over its folder, or itself at the root', () => {
     expect(checkPart('checks/one.sh')).toBe('checks');
     expect(checkPart('a/b/one.sh')).toBe('a/b');
     expect(checkPart('check.sh')).toBe('check.sh');
@@ -36,7 +37,8 @@ describe('the tree', () => {
   const work = scratch('tree');
   const tree = (patch: unknown, file = 'checks/one.sh') => prepare({ work, repo, base, patch, file });
 
-  it('is the workspace at base with the patch applied', async () => {
+  // A runner runs on Linux or macOS (docs/RUNNER.md, Where it runs), where the check is laid down as a program.
+  it.skipIf(process.platform === 'win32')('is the workspace at base with the patch applied', async () => {
     const t = await tree(FIX);
     expect([t.applied, t.checkThere, t.commit]).toEqual([true, true, base]);
     expect(readFileSync(join(t.dir, 'src/value.txt'), 'utf8')).toBe('fixed\n');

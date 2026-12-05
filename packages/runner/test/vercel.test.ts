@@ -96,25 +96,29 @@ function fakeBox(answer: { unpack?: number; exit?: number; waitMs?: number; drop
 }
 
 describe('a run on Vercel, through an SDK the test hands in', () => {
-  it('writes the tree as one archive, starts the check, says its exit, and stops and deletes the VM', async () => {
-    const { box, calls, archive } = fakeBox({ exit: 3 });
-    const made: Record<string, unknown>[] = [];
-    const sdk = { create: async (p: Record<string, unknown>) => (made.push(p), box) };
-    expect(await vercelSandbox(CREDENTIALS, sdk).run(job(treeWith('exit 3')))).toBe(3);
-    expect(made).toHaveLength(1);
-    expect(calls).toEqual([
-      'write /vercel/sandbox/tree.tar',
-      'run /vercel/sandbox -c mkdir -p work && tar -xf tree.tar -C work && rm tree.tar 120000 true',
-      `run /vercel/sandbox/work -c ${VERCEL_START} checks/c ${LIMITS.seconds * 1000} true`,
-      'stop',
-      'delete',
-    ]);
-    const listed = scratch('archive');
-    writeFileSync(join(listed, 'tree.tar'), archive()!);
-    const entries = execFileSync('tar', ['-tvf', join(listed, 'tree.tar')]).toString();
-    expect(entries).toMatch(/-rwxr-xr-x.*checks\/c/);
-    expect(entries).not.toMatch(/\._/);
-  });
+  // A runner runs on Linux or macOS (docs/RUNNER.md, Where it runs); Windows's tar keeps no Unix mode to read back.
+  it.skipIf(process.platform === 'win32')(
+    'writes the tree as one archive, starts the check, says its exit, and stops and deletes the VM',
+    async () => {
+      const { box, calls, archive } = fakeBox({ exit: 3 });
+      const made: Record<string, unknown>[] = [];
+      const sdk = { create: async (p: Record<string, unknown>) => (made.push(p), box) };
+      expect(await vercelSandbox(CREDENTIALS, sdk).run(job(treeWith('exit 3')))).toBe(3);
+      expect(made).toHaveLength(1);
+      expect(calls).toEqual([
+        'write /vercel/sandbox/tree.tar',
+        'run /vercel/sandbox -c mkdir -p work && tar -xf tree.tar -C work && rm tree.tar 120000 true',
+        `run /vercel/sandbox/work -c ${VERCEL_START} checks/c ${LIMITS.seconds * 1000} true`,
+        'stop',
+        'delete',
+      ]);
+      const listed = scratch('archive');
+      writeFileSync(join(listed, 'tree.tar'), archive()!);
+      const entries = execFileSync('tar', ['-tvf', join(listed, 'tree.tar')]).toString();
+      expect(entries).toMatch(/-rwxr-xr-x.*checks\/c/);
+      expect(entries).not.toMatch(/\._/);
+    },
+  );
 
   it("runs the check as the shell's child, with its input and output nowhere", () => {
     expect(VERCEL_START).not.toMatch(/exec/);
