@@ -41,6 +41,8 @@ export interface PayParams {
   payer: Address;
   currency: 'usd';
   unit: 'cent';
+  /** Where the payer takes funds and people, its routes' address with its slash; absent, a reader has none to go to. */
+  url?: string;
 }
 
 /** Why a value is not the pay's parameters, field by field; empty where it is. */
@@ -50,6 +52,8 @@ export function payParamsProblems(p: unknown): string[] {
   if (!isAddress(p.payer)) out.push('pay.payer: an address');
   if (p.currency !== 'usd') out.push('pay.currency: usd');
   if (p.unit !== 'cent') out.push('pay.unit: cent');
+  if (p.url !== undefined && !(typeof p.url === 'string' && /^https?:\/\/[^\s/]+(\/\S*)?\/$/.test(p.url)))
+    out.push("pay.url: the address of the payer's routes, http or https, with its slash");
   return out;
 }
 

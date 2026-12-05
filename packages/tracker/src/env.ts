@@ -16,7 +16,8 @@
  *   QUILT_FOUNDING_STANDING (a founding standing declared per root, <address>=<amount> comma separated, QX-1 section 2
  *     as amended)
  *   QUILT_COIN (the coin's parameters as JSON, QX-17; absent, no coin log and no coin lock honoured)
- *   QUILT_PAY (the pay's parameters as JSON, QX-27, its payer named; absent, no pay log)
+ *   QUILT_PAY (the pay's parameters as JSON, QX-27, its payer named and where the payer takes funds and people; absent,
+ *     no pay log)
  *   QUILT_FIRST_SEEDER (the one key whose seeded problems a key with no accepted work is offered first, QX-5 section 2)
  *   QUILT_TRUSTED_PROXIES (the proxies whose X-Forwarded-For is believed, ranges comma separated; the private networks
  *     and the machine itself unless set; `none` believes no header)

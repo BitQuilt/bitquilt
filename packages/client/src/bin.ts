@@ -79,6 +79,10 @@
  *                                                         home's parameters name
  *   quilt redeem <amount> [to]                            coin taken off the ledger for minting on the chain (the door
  *                                                         out)
+ *   quilt payee [<email>]                                 this key's root bound to a person at the payer its trackers
+ *                                                         name (QX-27, docs/PAYER.md): the email Stripe writes to, for
+ *                                                         a root new to the payer; prints the link to Stripe's
+ *                                                         onboarding, good for an hour
  *   quilt challenge <problem> <piece> <stake> <ground>
  *   quilt verdict <problem> <piece> <challenge> <challenger|author> ['<json>']
  *   quilt rank <problem> <piece> <digest> [<digest>...]   a judge's ranking of a piece's candidates, first choice first
@@ -186,6 +190,11 @@ async function main(): Promise<void> {
     }
     case 'transfer': {
       console.log(JSON.stringify(await make().transfer(args[1] as `0x${string}`, Number(args[2])), null, 2));
+      return;
+    }
+    case 'payee': {
+      // PAYER.md, People: the root's statement signed here, the link printed for the person to open in a browser.
+      console.log(JSON.stringify(await make().bindPayee(args[1] ?? null), null, 2));
       return;
     }
     case 'redeem': {

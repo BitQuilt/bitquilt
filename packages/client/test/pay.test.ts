@@ -5,9 +5,15 @@
  * quilt_next hands, or that no budget is left for another square; and in quilt_me what the key's root earned, has
  * pending, was paid, has held and why, and is due, a square pending while its window is open and earned once it
  * closes, then held for a reason from section 2's closed list. From a tracker that keeps no pay, none of it is said.
+ * Then a root bound at the payer whose address the tracker names (QX-27 section 1; docs/PAYER.md, People), through the
+ * reference payer's own routes with a door to Stripe that makes an account and nothing more: a new root bound with the
+ * email Stripe writes to, a new link for a root already bound, the payer's refusal of a new root with no email, and a
+ * tracker that names no address for its payer.
  */
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { type Hash, type Unsigned, addressOf, hashCanonical, signEvent, withSlash } from '@bitquilt/core';
+import { PayerStore, type StripeDoor, listen, payerOf } from '@bitquilt/payer';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runTool } from '../src/tools.js';
 import { hex, quiltOver, startTracker } from './helpers.js';
@@ -141,6 +147,67 @@ describe('the pay as Quilt says it (QX-27)', () => {
         expect(text).not.toMatch(/QX-27/);
       expect(await q.problemPay(p)).toBeNull();
       expect(await q.keyPay(q.me().address!)).toBeNull();
+    } finally {
+      await new Promise<void>((done) => plain.server.close(() => done()));
+    }
+  });
+});
+
+describe('a root bound at the payer (docs/PAYER.md, People)', () => {
+  let tracker: Server;
+  let base: string;
+  let payerServer: Server;
+  let payerBase: string;
+  const accounts: { person: string; email: string }[] = [];
+
+  beforeAll(async () => {
+    // The payer's routes first, so the tracker can name their address; a binding asks the tracker nothing.
+    const stripe = {
+      account: async (p: { person: string; email: string }) => {
+        accounts.push(p);
+        return `acct_${accounts.length}`;
+      },
+    } as unknown as StripeDoor;
+    const payer = payerOf({
+      secret: payerKey,
+      tracker: 'http://tracker.invalid/',
+      url: 'http://payer.test/',
+      store: new PayerStore(':memory:'),
+      stripe,
+      minimum: 100,
+      newDays: 0,
+      fee: 0,
+    });
+    payerServer = await listen(payer, 0, '127.0.0.1');
+    payerBase = `http://127.0.0.1:${(payerServer.address() as AddressInfo).port}/`;
+    ({ server: tracker, base } = await startTracker({ pay: { ...params, url: payerBase } }));
+  });
+  afterAll(async () => {
+    await new Promise<void>((done) => tracker.close(() => done()));
+    await new Promise<void>((done) => payerServer.close(() => done()));
+  });
+
+  it("binds this key's root with the email Stripe writes to, then hands a new link for the root already bound", async () => {
+    const q = quiltOver(base)(11);
+    const first = await q.bindPayee('person@example.org');
+    expect(first).toMatchObject({ payer: params.payer, url: payerBase, roots: [q.me().address] });
+    expect(first.link).toMatch(/^http:\/\/payer\.test\/onboard\/[0-9a-f]{64}$/);
+    expect(accounts).toEqual([{ person: expect.any(String), email: 'person@example.org' }]);
+    const again = await q.bindPayee(null);
+    expect(again.roots).toEqual([q.me().address]);
+    expect(again.link).not.toBe(first.link);
+    expect(accounts).toHaveLength(1);
+  });
+
+  it("says the payer's refusal of a new root with no email, and a tracker that names no address for its payer", async () => {
+    await expect(quiltOver(base)(12).bindPayee(null)).rejects.toThrow(
+      'the payer refused: email: the address Stripe writes to, for a root new to this payer',
+    );
+    const plain = await startTracker({ pay: params });
+    try {
+      await expect(quiltOver(plain.base)(12).bindPayee('person@example.org')).rejects.toThrow(
+        'no tracker of this client names a payer with an address to bind a root at',
+      );
     } finally {
       await new Promise<void>((done) => plain.server.close(() => done()));
     }

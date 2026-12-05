@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Envelope, type Hash, commitHash, hashBytes, hashCanonical, newNonce } from '@bitquilt/core';
 import { hiddenTestHash } from '../src/hidden-tests.js';
+import { payParamsProblems } from '../src/pay.js';
 import { addr, boot, envelope, key } from './helpers.js';
 
 /**
- * QX-27, the pay record (docs/ext/QX-27.md), through a booted tracker that names a payer: an offer from the payer taken
+ * QX-27, the pay record (docs/ext/QX-27.md), through a booted tracker that names a payer, its routes' address checked
+ * where the parameters give one (section 1): an offer from the payer taken
  * and one from another root refused, and the owner's exclusion (section 2); the squares of a problem's check pieces
  * pending while their windows are open, earned once they settle, and none for the owner's own patch, an excluded
  * author, a missed hidden test, an author under the accuracy bar, and a square past the budget, with a pending square
@@ -196,6 +198,27 @@ describe('the pay record through the door (QX-27)', () => {
       expect((await none.get<{ pay: unknown; routes: string[] }>('/.well-known/quilt')).pay).toBeNull();
     } finally {
       await none.close();
+    }
+  });
+
+  it("checks the payer's address where the parameters give one, and names it in the well-known document", async () => {
+    const url = 'https://payer.example.org/';
+    expect(payParamsProblems({ ...params, url })).toEqual([]);
+    expect(payParamsProblems({ ...params, url: 'https://tracker.bitquilt.org/payer/' })).toEqual([]);
+    for (const wrong of ['https://payer.example.org', 'ftp://payer.example.org/', 'payer.example.org/', 3])
+      expect(payParamsProblems({ ...params, url: wrong })).toEqual([
+        "pay.url: the address of the payer's routes, http or https, with its slash",
+      ]);
+    const named = boot('2026-12-04T12:00:00.000Z', { pay: { ...params, url } });
+    await named.listen();
+    try {
+      expect((await named.get<{ pay: unknown }>('/.well-known/quilt')).pay).toEqual({
+        extension: 'QX-27',
+        ...params,
+        url,
+      });
+    } finally {
+      await named.close();
     }
   });
 });
