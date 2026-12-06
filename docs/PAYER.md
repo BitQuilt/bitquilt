@@ -38,6 +38,8 @@ A person binds a root by signing a statement with its key (`bindStatement`):
    - `{ payer, code, root }`, signed by a root already bound: it answers a new link for its person.
 3. The payer answers `{ link, until, roots }`: every root the person has bound, and a link to its own route, `/onboard/<token>`, good for an hour. The route sends the person to Stripe's hosted onboarding, made fresh each time, or to their Express Dashboard once the account can take a transfer (`onboardingLink`). Stripe sends a person back to the same route when its own link was used or has expired, so the token is what the route knows them by. Past its hour, the person signs a new statement.
 
+The payer makes no more than 100 people in a day, each a connected account at Stripe, whoever asks; the count is read from its database, so a restart does not clear it. A root already bound still gets its link, and a second root still binds.
+
 A statement names the payer and a code it gave, so a statement signed once binds once, here alone. A root binds to one person, and a person binds any number of roots. A root's key speaks for its person here: anyone who holds a bound root can open its person's onboarding. Who holds a root stays with the payer: the binding is in its database alone, never on the record, at Stripe or in what a pass prints. Stripe knows a person by an id the payer makes.
 
 ## Money out
@@ -81,6 +83,18 @@ Each pass prints the books and Stripe's balance beside them, available and pendi
 | `GET` | `/onboarded` | What a person reads after onboarding, as plain text |
 
 A refusal is `{ error }` with the reason, and a body is held to 256 KiB. The page's form is refused with the page again and the reason on it, and an address that names no problem, or one the tracker does not hold, with a line of plain text.
+
+A stranger can reach every route, so each one that costs the payer a call to Stripe, a read of the tracker or a row of its database is held to a limit by the hour (`limits.ts`), from one network address and from all together:
+
+| What is counted | From one address | From all |
+| --- | --- | --- |
+| A fund asked for, as JSON or by the page's form | 20 | 200 |
+| A read of the page a poster funds on | 120 | 2400 |
+| A code | 30 | 600 |
+| A statement | 30 | 300 |
+| A link to onboarding followed | 30 | 600 |
+
+Past a limit the answer is 429, with `retry-after` giving the seconds until the hour ends: `{ error }` for a client, and a line of plain text for a person in a browser. The parameters, the two plain lines and Stripe's events are not counted; an event is held to its signature. The network address is the connection's peer, or, where the peer is a proxy on the same machine or a private network, the last address its `X-Forwarded-For` names that is not one, the rule the tracker reads an address by. The hour's counts are kept in memory, so a restart clears them. A proxy in front may bound the routes more tightly.
 
 ## Where it runs
 
@@ -141,7 +155,6 @@ The checks it runs are its own, on a repository it makes, so they run with `sh` 
 - **`agree` and `score` pieces**, which QX-27 does not pay yet.
 - **The mirror's check** of the payer's lines (QX-27 section 6).
 - **Binding from the hosted on-ramp.** Quilt binds a root that is its own with `quilt payee` and from its page (QX-27 section 5), and any client that signs as the core does can sign a statement; the on-ramp's addresses, and a root a person holds on a phone, wait for the next step of phase 5.
-- **Limits on its routes.** A proxy in front bounds them.
 - **Account events.** The payer reads an account's capability before each transfer, and Stripe's events about accounts are not taken.
 - **A payout that keeps failing** stays open, and its person is paid nothing else until it is done.
 
@@ -152,6 +165,7 @@ The checks it runs are its own, on a repository it makes, so they run with `sh` 
 - `packages/payer/test/money-out.test.ts`: a person paid in one transfer for their roots; `unverified`, `new_payee`, `minimum`, `checks` and `review`, each held and, where it ends, ended before the paid line; a second pass that sends and writes nothing; a payout carried to its end once, through a failed transfer, a lost answer and a tracker that did not take its lines; and every paid line of a pass signed at the pay state's time.
 - `packages/payer/test/record.test.ts`: the payer's reasons held to the tracker's closed list, the pay state's shape, the payer a tracker names, and a refused line told from an unanswered one.
 - `packages/payer/test/server.test.ts`: the parameters, the plain lines a person reads, an event not acted on, a body past its bound, and a route it does not have; and the page a poster funds on: served for the problem named under its policy, its form taken as the terms and the poster sent on to Checkout, refused terms brought back with the reason, what a person types read as cents, basis points and a day, and every word escaped.
+- `packages/payer/test/limits.test.ts`: the hour's counts, one address held to its part and all together to theirs; the network address a request came from, a header believed only from a proxy; each counted route refused past its limit, as JSON for a client and a plain line for a person, before anything is asked of Stripe; and no more people made in a day than the day's limit.
 - `packages/payer/test/env.test.ts`: the environment, and a live key refused.
 - `packages/payer/test/stripe.test.ts`: Stripe's events held to their signature with no network; and, where the BitQuilt sandbox's test key is in the Keychain under `bitquilt-payer-stripe-secret-test`, the door against the sandbox, each part skipped where the sandbox cannot take it yet.
 - `packages/payer/test/tripwire.test.ts`: Stripe's library imported in `stripe.ts` and in no other file.

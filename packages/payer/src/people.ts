@@ -5,11 +5,12 @@
  * and a person binds more by a statement each new root signs and a root already theirs signs beside it. Who holds a
  * root stays with the payer: no binding reaches the record, Stripe or any log. A binding answers with a link to the
  * payer's own route, good for an hour, which sends the person to Stripe's hosted onboarding, or to the Express
- * Dashboard once the account can take a transfer.
+ * Dashboard once the account can take a transfer. A day makes no more people than its limit, each an account at Stripe.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { checksumAddress, isRecord, recoverSigner } from '@bitquilt/core';
 import { Refusal } from './http.js';
+import { PEOPLE_A_DAY } from './limits.js';
 import type { Payer } from './payer.js';
 import type { Person } from './store.js';
 
@@ -80,6 +81,10 @@ export async function bindStatement(payer: Payer, body: unknown): Promise<Bound>
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw new Refusal(400, 'email: the address Stripe writes to, for a root new to this payer');
+    // Each new person is an account made at Stripe, so a day makes no more than its limit, whoever asks.
+    const dayAgo = new Date(Date.parse(now) - 86_400_000).toISOString();
+    if (payer.store.peopleSince(dayAgo) >= PEOPLE_A_DAY)
+      throw new Refusal(429, 'the payer has made as many people as it makes in a day', 3600);
     const id = personFrom(code);
     const account = await payer.stripe.account({ person: id, email });
     payer.store.bind(root, id, keptAs(code), now, { email, account });
