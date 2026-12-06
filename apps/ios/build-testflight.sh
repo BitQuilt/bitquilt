@@ -51,6 +51,11 @@ echo "ipa: $IPA ($(du -h "$IPA" | cut -f1)), build $BUILD"
 if [ -n "$UPLOAD" ]; then
   : "${ASC_KEY_ID:?the App Store Connect key's id}" "${ASC_ISSUER_ID:?the App Store Connect issuer's id}"
   xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee .build/upload.log | tail -5
-  # altool can leave with 0 on an upload it refused, so only its own line counts.
-  grep -q "No errors uploading" .build/upload.log || { echo "the upload failed: .build/upload.log"; exit 1; }
+  # altool can leave with 0 on an upload it refused, so only its own line counts. It says "No errors uploading" where
+  # Apple warns of nothing, and "UPLOAD SUCCEEDED with no errors" with its warnings counted where Apple warns, as it
+  # has of the SDK since November 2026.
+  grep -qE "No errors uploading|UPLOAD SUCCEEDED with no errors" .build/upload.log || {
+    echo "the upload failed: .build/upload.log"
+    exit 1
+  }
 fi
