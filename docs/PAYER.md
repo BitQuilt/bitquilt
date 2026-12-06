@@ -111,6 +111,26 @@ Three things outside the code come first. The tracker names the payer and where 
 
 Each pass prints one line of JSON: the offers posted, the transfers sent and each root's part listed apart from them, the holds written, the refunds, the hidden misses to read, the books beside Stripe's balance, and what it left and why. Nothing it prints carries a key or says who holds a root, or which roots one person holds.
 
+## Rehearsing it
+
+`scripts/rehearse-pay.ts` walks the money loop whole in Stripe's test mode. It starts a tracker that names a payer, and the payer's routes, in one process under a clock it turns, so a window closes and an offer ends in seconds. One run:
+
+1. publishes a code problem of three pieces, with a hidden test committed on each;
+2. binds a worker's root to a person at the payer, who onboards at Stripe once;
+3. funds the problem through Checkout: a budget of $15.00 at $5.00 a square, a bar of 80 percent, and a fee of 20 percent;
+4. has two workers hand in a patch each, and two runner keys run each patch's check and its hidden test;
+5. makes the payer's passes. Nothing is paid while a window is open. Once it closes, the bound worker is paid in one transfer and the root bound to no one is held as `unverified`. At the offer's end the $5.00 no square spent goes back to the poster, with its $1.00 of fee.
+
+Each step is held to what the pay record and the books say, and the run stops at the first that does not hold. It ends by holding the books to Stripe: what moved at Stripe during the run is what the books say moved.
+
+Two steps are a person's, on Stripe's own pages, and the rehearsal prints each address and waits. One is paying the Checkout Session, with Stripe's test card that skips the pending balance, since a transfer draws on the available balance. The other, once, is onboarding the worker's account with Stripe's test values. The world is kept between runs under `QUILT_REHEARSAL_HOME`, `~/.config/quilt-rehearsal` unless set: the tracker's store, the payer's database, the keys and how far the clock was turned. So the worker stays onboarded, and a second run is a second problem on the same record. `QUILT_REHEARSAL_WAIT` is the minutes it waits for each of a person's steps, 20 unless set.
+
+```bash
+QUILT_PAYER_STRIPE_KEY=<a test key> npx tsx scripts/rehearse-pay.ts
+```
+
+The checks it runs are its own, on a repository it makes, so they run with `sh` on that machine and no stranger's code does. A live key is refused.
+
 ## What this version does not do
 
 - **Real money.** A live key is refused until the account, its terms and a lawyer's reading exist (PAID-PLAN.md, Outside the code).
@@ -132,3 +152,4 @@ Each pass prints one line of JSON: the offers posted, the transfers sent and eac
 - `packages/payer/test/env.test.ts`: the environment, and a live key refused.
 - `packages/payer/test/stripe.test.ts`: Stripe's events held to their signature with no network; and, where the BitQuilt sandbox's test key is in the Keychain under `bitquilt-payer-stripe-secret-test`, the door against the sandbox, each part skipped where the sandbox cannot take it yet.
 - `packages/payer/test/tripwire.test.ts`: Stripe's library imported in `stripe.ts` and in no other file.
+- `packages/payer/test/rehearsal.test.ts`: the rehearsal run twice over a world in memory, with the door to Stripe kept in memory: a fund to an offer, two squares, a payout, a hold and a refund, the books balanced and held to Stripe's balance, the person onboarded once; and a run stopped at the first check that does not hold.
