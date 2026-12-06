@@ -354,6 +354,18 @@
       if (p.goldLine) v.appendChild(el('div', 'meta', p.goldLine));
       // The inherited squares (QX-23), in the render module's words; empty where no piece is inherited.
       if (p.inheritedLine) v.appendChild(el('div', 'meta', p.inheritedLine + ' Each is drawn as a green ring, full where its square there is final and light where it is not.'));
+      // What the problem pays (QX-27), in the render module's words, a line for each offer that stands; and the page at the payer a poster funds it on, a link only as a web address, since the address is the tracker's word.
+      if (p.payLine) String(p.payLine).split('\n').forEach(function (l) { v.appendChild(el('div', 'meta', l)); });
+      if (p.fund && /^https?:\/\//.test(p.fund)) {
+        var fundLine = el('div', 'meta');
+        var fundLink = el('a', null, p.payLine ? 'Fund another offer on this problem' : 'Fund this problem');
+        fundLink.href = p.fund;
+        fundLink.target = '_blank';
+        fundLink.rel = 'noopener';
+        fundLine.appendChild(fundLink);
+        fundLine.appendChild(document.createTextNode(' at the payer its tracker names: what a square pays, the most you will pay, and Stripe’s Checkout.'));
+        v.appendChild(fundLine);
+      }
       var b = el('button', 'primary', 'Hand me a piece');
       b.addEventListener('click', function () { takePiece(p.problem); });
       v.appendChild(b);

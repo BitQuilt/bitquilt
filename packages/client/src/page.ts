@@ -27,6 +27,7 @@ import {
   kindWords,
   kindsText,
   layerByHash,
+  payText,
   stakeText,
 } from './render.js';
 import { publicLibrary } from './library.js';
@@ -169,6 +170,9 @@ export function createPage(options: PageOptions): {
         // QX-25: the latest lines of the problem's room, as a screen shows them (render.ts, `roomShown`), asked only
         // where a tracker answered for the problem.
         const room = quilt.roomShown(tracker ? await quilt.room(hash, tracker, { limit: ROOM_SHOWN }) : null, state);
+        // QX-27: what the problem pays, in the render module's words, and the page at the payer a poster funds it on,
+        // asked only where a tracker answered for the problem.
+        const [pay, fund] = tracker ? await Promise.all([quilt.problemPay(hash), quilt.fundPage(hash)]) : [null, null];
         return json(res, 200, {
           problem: hash,
           tracker,
@@ -219,6 +223,8 @@ export function createPage(options: PageOptions): {
           gold,
           coin,
           room,
+          payLine: payText(pay),
+          fund: fund?.url ?? null,
         });
       }
       if (path === '/api/room' && method === 'GET') {

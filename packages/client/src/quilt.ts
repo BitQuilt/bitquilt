@@ -1835,6 +1835,11 @@ export class Quilt {
     return paying.problemPay(this.door, problem);
   }
 
+  /** The page a poster funds a problem on, at the payer its trackers name with an address (pay.ts). */
+  fundPage(problem: Hash): Promise<{ payer: string; url: string } | null> {
+    return paying.fundPage(this.door, problem);
+  }
+
   /** A root's pay (QX-27) at the first of this client's trackers that keeps the pay (pay.ts). */
   keyPay(root: Address): Promise<KeyPay | null> {
     return paying.keyPay(this.door, root);

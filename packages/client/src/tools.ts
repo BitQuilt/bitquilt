@@ -10,7 +10,16 @@ import { HOW_QUILT_WORKS } from './about.js';
 import type { CoinBalance } from './coin.js';
 import type { KeyPay, Side } from './listings.js';
 import type { Pattern, Quilt, SearchResult, Standing } from './quilt.js';
-import { dollars, foundIn, foundText, kindWords, recordedText, seamsText, sessionWitnessText } from './render.js';
+import {
+  dollars,
+  foundIn,
+  foundText,
+  heldWords,
+  kindWords,
+  recordedText,
+  seamsText,
+  sessionWitnessText,
+} from './render.js';
 import type { Posted } from './resolver.js';
 import { type RestAsked, traceText } from './trace.js';
 import { windowAnswer } from './window.js';
@@ -196,18 +205,6 @@ const replacedText = (superseded: Hash | null): string =>
   superseded ? `\nIts owner replaced this version with ${superseded}; the work is there.` : '';
 
 /**
- * Why a root's pay is held, in the words of QX-27 section 2's closed list; a reason the list does not have is said as
- * it came.
- */
-const HELD_WORDS: Record<string, string> = {
-  unverified: 'no person the payer has verified holds this root',
-  minimum: "what is due is under the payer's minimum payout",
-  new_payee: 'a first payout waits its days',
-  review: 'the payer is reading a hidden test that missed, or an appeal',
-  checks: "the payer's checks on people",
-};
-
-/**
  * quilt_me's pay (QX-27 section 4): what the root earned, has pending, was paid, has held and why, and is due, at the
  * tracker that keeps the pay; one clause where nothing has come to it yet.
  */
@@ -215,7 +212,7 @@ function keyPayText(p: KeyPay): string {
   const r = p.root;
   const at = `Pay (QX-27) at ${p.tracker}, for root ${r.root}`;
   if (r.earned + r.pending + r.paid + r.held === 0) return `${at}: nothing earned, pending, paid or held yet`;
-  const held = r.held > 0 && r.why ? ` (${HELD_WORDS[r.why] ?? r.why})` : '';
+  const held = r.held > 0 && r.why ? ` (${heldWords(r.why)})` : '';
   return `${at}: earned ${dollars(r.earned)}, pending ${dollars(r.pending)}, paid ${dollars(r.paid)}, held ${dollars(r.held)}${held}, due ${dollars(r.due)}`;
 }
 

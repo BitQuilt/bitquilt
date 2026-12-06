@@ -18,6 +18,7 @@ input[type=search] { flex: 1; min-width: 180px; }
 .b.primary { background: var(--color-text-primary, var(--ink)); color: var(--color-background-primary, var(--bg)); border-color: var(--color-text-primary, var(--ink)); }
 .b.small { padding: 3px 8px; font-size: 12px; }
 .b[disabled] { opacity: 0.5; cursor: default; }
+a.b { display: inline-block; text-decoration: none; }
 .acts { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }

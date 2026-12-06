@@ -352,6 +352,20 @@ export function dollars(cents: number): string {
   return `$${Math.floor(cents / 100).toLocaleString('en-US')}.${String(cents % 100).padStart(2, '0')}`;
 }
 
+const HELD_WORDS: Record<string, string> = {
+  unverified: 'no person the payer has verified holds this root',
+  minimum: "what is due is under the payer's minimum payout",
+  new_payee: 'a first payout waits its days',
+  review: 'the payer is reading a hidden test that missed, or an appeal',
+  checks: "the payer's checks on people",
+};
+
+/**
+ * Why a root's pay is held, in the words of QX-27 section 2's closed list; a reason the list does not have is said as
+ * it came.
+ */
+export const heldWords = (why: string): string => HELD_WORDS[why] ?? why;
+
 /** What is left of an offer's budget once what squares spent and what pending squares hold are taken out. */
 const leftOf = (o: PayOffer): number => Math.max(0, o.budget - o.spent - o.held_for_pending);
 
