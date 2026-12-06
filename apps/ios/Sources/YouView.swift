@@ -16,6 +16,7 @@ struct YouView: View {
                     }
                     if let sheet = store.sheet, sheet.connected {
                         Record(score: sheet.standing?.standing ?? 0, work: store.work)
+                        if let pay = sheet.pay { PaySection(pay: pay) }
                         if let work = store.work, !work.readings.isEmpty {
                             Squares(readings: work.readings) { store.reading = $0 }
                             SharePicture(work: work, score: sheet.standing?.standing ?? 0)
@@ -131,6 +132,114 @@ private struct Figure: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.ground2, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// What the person's work earned, where the tracker keeps the pay (Pay.swift): earned, paid and due, in dollars, what
+/// waits on squares that have not settled, what the payer holds and why, and the way to be paid. Shown only where the
+/// tracker keeps the pay, so a tracker that keeps none shows nothing of money.
+private struct PaySection: View {
+    let pay: Pay
+    @State private var asking = false
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Pay").font(Typeface.text(17, bold: true)).foregroundStyle(Palette.ink)
+            if size.isAccessibilitySize {
+                VStack(spacing: 8) {
+                    Figure(number: Money.dollars(pay.earned), label: "Earned", wide: true)
+                    Figure(number: Money.dollars(pay.paid), label: "Paid", wide: true)
+                    Figure(number: Money.dollars(pay.due), label: "Due", tint: Palette.doneInk, wide: true)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    Figure(number: Money.dollars(pay.earned), label: "Earned")
+                    Figure(number: Money.dollars(pay.paid), label: "Paid")
+                    Figure(number: Money.dollars(pay.due), label: "Due", tint: Palette.doneInk)
+                }
+            }
+            if pay.pending > 0 {
+                note("\(Money.dollars(pay.pending)) more is earned once its answers are final.")
+            }
+            if pay.held > 0 {
+                note("\(Money.dollars(pay.held)) is not sent yet. \(Plain.held(pay.reason, as: pay.why))")
+            }
+            if pay.binds {
+                Button("Get paid") { asking = true }
+                    .buttonStyle(QuietButton())
+                    .sheet(isPresented: $asking) { GetPaid(pay: pay) }
+            } else {
+                note("This tracker\u{2019}s payer has no address yet, so there is nowhere to say who to pay.")
+            }
+        }
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words).font(Typeface.text(15, relativeTo: .subheadline)).foregroundStyle(Palette.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The way to be paid: the email Stripe writes to, then Stripe's own page, where the person says who they are and how
+/// they are paid. The key that earned is tied to them by a statement that key signs, here or at the tracker that
+/// holds it. Nothing they tell Stripe comes back to this app.
+private struct GetPaid: View {
+    let pay: Pay
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var working = false
+    @State private var said: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("You are paid through Stripe. It asks who you are and where to send the money, once, on its own page.")
+                        .font(Typeface.text(16)).foregroundStyle(Palette.ink2)
+                    Text(pay.own
+                        ? "Your key is tied to you by a statement it signs. The tracker holds that key, and signs it for you."
+                        : "Your key is tied to you by a statement it signs. This phone holds that key, and asks for you before it signs.")
+                        .font(Typeface.text(15, relativeTo: .subheadline)).foregroundStyle(Palette.ink2)
+                    TextField("Email, for Stripe to write to", text: $email)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .keyboardType(.emailAddress).textContentType(.emailAddress)
+                        .font(Typeface.text(16))
+                        .padding(12)
+                        .background(Palette.ground2, in: RoundedRectangle(cornerRadius: 10))
+                    Text("Leave it empty if you have done this before: Stripe then shows your payouts.")
+                        .font(Typeface.text(14, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
+                    Button(working ? "Asking the payer\u{2026}" : "Continue to Stripe") {
+                        working = true
+                        said = nil
+                        Task {
+                            do {
+                                let page = try await store.getPaid(email: email)
+                                store.opener(page)
+                                dismiss()
+                            } catch {
+                                said = error.localizedDescription
+                            }
+                            working = false
+                        }
+                    }
+                    .buttonStyle(ActButton())
+                    .disabled(working)
+                    if let said {
+                        Text(said).font(Typeface.text(15, relativeTo: .subheadline)).foregroundStyle(Palette.madderInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Palette.ground)
+            .navigationTitle("Get paid")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

@@ -75,6 +75,14 @@ const version = signEvent(
   root,
 );
 
+// A statement a root signs to be bound at a payer (docs/PAYER.md, People), signed as the core signs an envelope: with
+// the email Stripe writes to for a root new to the payer, and without it for a root already bound.
+const payer = addressOf(secretFromHex(secrets[2]!));
+const statements = [{ email: 'person@example.org' }, {}].map((more) => {
+  const said = { payer, code: '5f3c9a0e7b1d4c2a8e6f0b9d7c5a3e1f', root: addressOf(root), ...more };
+  return { payer, code: said.code, email: 'email' in said ? said.email : null, signer: secrets[1], signed: canonical({ ...said, sig: signObject(said, root) }) };
+});
+
 console.log(
   JSON.stringify(
     {
@@ -84,6 +92,7 @@ console.log(
       messages: ['', 'hello', '{"quilt":1}'].map((text) => ({ text, secret: secrets[1], sig: signMessage(utf8(text), root) })),
       events: [delegate, revoke, rotate].map((e) => ({ event: e, id: eventId(e), signer: secrets[1], second: 'sig_to' in e ? secrets[2] : null })),
       draft: { envelope: canonical(draft), hash, signer: secrets[1], sig: drafted.sig, version },
+      statements,
     },
     null,
     2,

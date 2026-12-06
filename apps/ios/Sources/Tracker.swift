@@ -126,6 +126,8 @@ struct Sheet: Codable {
     let first: Phrase
     let groups: [PhraseGroup]
     let standing: Standing?
+    /// What the root earned, where the tracker keeps the pay (Pay.swift); nil where it keeps none.
+    let pay: Pay?
 
     var connected: Bool { state == "connected" }
 }
@@ -262,6 +264,35 @@ struct Tracker {
         let _: Dropped = try await answer(request)
     }
 
+    /// The address's root bound to a person at the payer, the statement signed by the tracker, which holds the key that
+    /// is the root (docs/PROTOCOL.md, The on-ramp's routes): the email Stripe writes to, or none once the root is bound.
+    static func bind(at address: String, email: String?) async throws -> Bound {
+        guard let url = URL(string: address + "/payee") else { throw TrackerError(errorDescription: "That is not a private link.") }
+        var body: [String: String] = [:]
+        if let email, !email.isEmpty { body["email"] = email }
+        return try await answer(json(try JSONSerialization.data(withJSONObject: body), to: url))
+    }
+
+    /// A root this phone holds bound to a person at the payer (docs/PAYER.md, People): a code the payer gives, good for
+    /// fifteen minutes, then the statement naming the payer and the code, signed by the root.
+    static func bind(root: SigningKey, payer: String, at address: String, email: String?) async throws -> Bound {
+        struct Code: Decodable { let code: String }
+        guard let base = URL(string: address), let scheme = base.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            throw TrackerError(errorDescription: "The payer\u{2019}s address is not a web address.")
+        }
+        let given: Code = try await answer(json(Data("{}".utf8), to: base.appending(path: "code")), from: "payer")
+        let statement = try Payee.statement(payer: payer, code: given.code, root: root, email: email)
+        return try await answer(json(statement, to: base.appending(path: "payee")), from: "payer")
+    }
+
+    private static func json(_ body: Data, to url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = body
+        return request
+    }
+
     private static func posting(_ event: WireEvent, to url: URL) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -302,12 +333,13 @@ struct Tracker {
         return (s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s).replacingOccurrences(of: "%20", with: "+")
     }
 
-    private static func answer<T: Decodable>(_ request: URLRequest) async throws -> T {
+    /// An answer read as JSON, or its refusal thrown in the words of who gave it: the tracker, or the payer it names.
+    private static func answer<T: Decodable>(_ request: URLRequest, from who: String = "tracker") async throws -> T {
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200 ..< 300).contains(status) else {
             let why = (try? JSONDecoder().decode(Refusal.self, from: data))?.error
-            throw TrackerError(errorDescription: why.map { "The tracker says: \($0)." } ?? "The tracker answered \(status).", status: status)
+            throw TrackerError(errorDescription: why.map { "The \(who) says: \($0)." } ?? "The \(who) answered \(status).", status: status)
         }
         return try JSONDecoder().decode(T.self, from: data)
     }

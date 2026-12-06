@@ -150,4 +150,63 @@ final class StoreTests: XCTestCase {
         await store.look()
         XCTAssertEqual(store.waiting.count, 1)
     }
+
+    /// Where the on-ramp keeps the pay and names its payer's address (Sources/Pay.swift; docs/PAYER.md, People), a
+    /// root is bound to a person by the key that holds it: an address the tracker holds as a root by the tracker's
+    /// signature, and an address under this phone's root by the phone's own, each answered with the payer's page to
+    /// open. A root already bound needs no email and is answered a new page, and a new root with none is refused in
+    /// the payer's words. Skipped where the on-ramp named keeps no pay.
+    func testARootIsBoundAtThePayerByTheKeyThatHoldsIt() async throws {
+        // The tracker holds the key that is the root, so the address signs.
+        let held = try await Tracker.join()
+        let store = Store()
+        await store.use(held.url)
+        guard let pay = store.sheet?.pay, pay.binds else {
+            throw XCTSkip("the on-ramp named keeps no pay, or names no address for its payer")
+        }
+        XCTAssertTrue(pay.own)
+        XCTAssertEqual(pay.root, held.address)
+        XCTAssertEqual([pay.earned, pay.paid, pay.due], [0, 0, 0])
+        do {
+            _ = try await store.getPaid(email: "")
+            XCTFail("a root new to the payer is bound with an email")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("email"), error.localizedDescription)
+        }
+        let first = try await store.getPaid(email: " Held@Example.org ")
+        XCTAssertTrue(first.path.hasPrefix("/onboard/"), first.absoluteString)
+        let again = try await store.getPaid(email: "")
+        XCTAssertTrue(again.path.hasPrefix("/onboard/"))
+        XCTAssertNotEqual(again, first)
+
+        // This phone holds the root, so the phone signs, and the payer takes its statement.
+        UserDefaults.standard.removeObject(forKey: "address")
+        Keychain.delete()
+        RootStore.delete()
+        let mine = Store()
+        await mine.join()
+        XCTAssertNil(mine.problem)
+        XCTAssertTrue(mine.phoneHoldsRoot)
+        let root = try XCTUnwrap(mine.root?.key?.address)
+        let counted = try XCTUnwrap(mine.sheet?.pay)
+        XCTAssertFalse(counted.own)
+        XCTAssertEqual(counted.root, root)
+        let page = try await mine.getPaid(email: "phone@example.org")
+        XCTAssertTrue(page.path.hasPrefix("/onboard/"), page.absoluteString)
+        XCTAssertEqual(page.host, URL(string: try XCTUnwrap(counted.url))?.host)
+        let later = try await mine.getPaid(email: "")
+        XCTAssertNotEqual(later, page)
+
+        // A root held on another device is not signed for here: the phone's key is not the one the pay is kept under.
+        RootStore.delete()
+        let other = Store()
+        XCTAssertNil(other.root)
+        await other.refresh()
+        do {
+            _ = try await other.getPaid(email: "other@example.org")
+            XCTFail("a root this phone does not hold is bound from the device that holds it")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("another device"), error.localizedDescription)
+        }
+    }
 }

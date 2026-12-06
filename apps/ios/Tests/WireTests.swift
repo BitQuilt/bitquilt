@@ -74,6 +74,59 @@ final class WireTests: XCTestCase {
 
     /// A publish that waits: the draft is read from the text the root signs, and the phone's signature over that
     /// text and its version of the problem are the reference's.
+    /// The statement a root signs to be bound at a payer (Sources/Pay.swift; docs/PAYER.md, People) is the reference's,
+    /// byte for byte: with the email for a root new to the payer, and without it for a root already bound.
+    func testAStatementForThePayerIsSignedAsTheReference() throws {
+        for v in try rows("statements") {
+            let signed = try Payee.statement(payer: v["payer"] as! String, code: v["code"] as! String,
+                                             root: try key(v["signer"]), email: v["email"] as? String)
+            XCTAssertEqual(String(decoding: signed, as: UTF8.self), v["signed"] as? String)
+        }
+        // An email of no letters is left out, as none is.
+        let none = try rows("statements").first { $0["email"] is NSNull }
+        let v = try XCTUnwrap(none)
+        let empty = try Payee.statement(payer: v["payer"] as! String, code: v["code"] as! String, root: try key(v["signer"]), email: "")
+        XCTAssertEqual(String(decoding: empty, as: UTF8.self), v["signed"] as? String)
+    }
+
+    /// The pay a sheet carries is read as it is written, cents as whole numbers, and said in dollars; and a link the
+    /// payer answers is a page to open only where it is a web address.
+    func testThePayIsReadFromTheSheetAndALinkIsOpenedOnlyAsAWebAddress() throws {
+        let sheet = Data("""
+        {"state":"connected","address":"0xab","connector":null,"first":{"name":"n","title":"t","say":"s","about":"a"},
+         "groups":[],"standing":{"standing":2,"root":"0xcd"},
+         "pay":{"tracker":"https://t.example/","root":"0xcd","earned":123450,"pending":500,"paid":1000,"held":500,
+                "why":"a first payout waits its days","reason":"new_payee","due":121950,"binds":true,"own":false,
+                "payer":"0xef","url":"https://payer.example/"}}
+        """.utf8)
+        let pay = try XCTUnwrap(JSONDecoder().decode(Sheet.self, from: sheet).pay)
+        XCTAssertEqual(pay.root, "0xcd")
+        XCTAssertEqual([pay.earned, pay.pending, pay.paid, pay.held, pay.due], [123450, 500, 1000, 500, 121950])
+        XCTAssertEqual(pay.why, "a first payout waits its days")
+        // A hold is said in the app's own words by the record's reason: the one a person ends themselves points at
+        // the way to end it, a reason this app does not know is said as the sheet wrote it, and one with no reason
+        // says only that it is held.
+        XCTAssertEqual(Plain.held(pay.reason, as: pay.why), "A first payment waits a few days.")
+        XCTAssertEqual(Plain.held("unverified", as: "no person the payer has verified holds this root"),
+                       "Stripe does not know who to pay yet. Tap Get paid.")
+        XCTAssertEqual(Plain.held("some new reason", as: "a reason written later"), "It is held: a reason written later.")
+        XCTAssertEqual(Plain.held(nil, as: nil), "The payer holds it for now.")
+        XCTAssertTrue(pay.binds)
+        XCTAssertFalse(pay.own)
+        XCTAssertEqual(pay.url, "https://payer.example/")
+        XCTAssertEqual(Money.dollars(pay.earned), "$1,234.50")
+        XCTAssertEqual([0, 5, 500, 100000000].map(Money.dollars), ["$0.00", "$0.05", "$5.00", "$1,000,000.00"])
+        // A sheet from a tracker that keeps no pay has none, and one written before the pay reads as it did.
+        let plain = Data(#"{"state":"waiting","address":null,"connector":null,"first":{"name":"n","title":"t","say":"s","about":"a"},"groups":[],"standing":null}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(Sheet.self, from: plain).pay)
+
+        XCTAssertEqual(Bound(link: "https://connect.stripe.com/setup/e/acct_1/abc", until: "").page?.host, "connect.stripe.com")
+        XCTAssertNotNil(Bound(link: "http://127.0.0.1:8790/onboard/abc", until: "").page)
+        for link in ["javascript:alert(1)", "claude://code/x", "", "not a link", "https://"] {
+            XCTAssertNil(Bound(link: link, until: "").page, link)
+        }
+    }
+
     func testADraftIsReadFromTheTextItSignsAndSignedAsTheReference() throws {
         let v = try XCTUnwrap(vectors["draft"] as? [String: Any])
         let key = try SigningKey(secret: XCTUnwrap(Hex.bytes(v["signer"] as! String)))

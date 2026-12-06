@@ -238,6 +238,32 @@ final class Store {
         if ended { forget() }
     }
 
+    /// Binds the root the pay is kept under to the person at the payer, and answers the payer's page at Stripe to open
+    /// (Pay.swift). Where the tracker holds the key that is the root, the address signs the statement. Where this
+    /// phone holds the root, the phone signs it, after asking for the person, since it goes out under their key. A
+    /// root held on another device is bound from there. The email is the one Stripe writes to, and is left empty once
+    /// the root is bound. It goes to the payer and is kept nowhere here.
+    func getPaid(email: String) async throws -> URL {
+        guard let address, let pay = sheet?.pay, pay.binds else {
+            throw TrackerError(errorDescription: "This tracker names no payer to be paid by.")
+        }
+        let written = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bound: Bound
+        if pay.own {
+            bound = try await Tracker.bind(at: address, email: written)
+        } else {
+            guard let key = root?.key, key.address == pay.root, let payer = pay.payer, let url = pay.url else {
+                throw WireError(errorDescription: "The key this work is counted under is on another device. Bind it from there.")
+            }
+            guard await Presence.confirm("Sign that this key is yours, so its work can be paid to you") else {
+                throw WireError(errorDescription: "Nothing was signed.")
+            }
+            bound = try await Tracker.bind(root: key, payer: payer, at: url, email: written)
+        }
+        guard let page = bound.page else { throw TrackerError(errorDescription: "The payer answered a link that is not a web address.") }
+        return page
+    }
+
     /// The root's key for an act that signs, made and kept where there is none, and marked as having signed before it
     /// does, with the address a rotation takes, so a post whose answer was lost is not taken for one never made.
     private func signing(taking: String? = nil) throws -> SigningKey {

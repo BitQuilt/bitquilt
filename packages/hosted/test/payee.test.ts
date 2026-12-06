@@ -29,9 +29,12 @@ type Sheet = {
     paid: number;
     held: number;
     why: string | null;
+    reason: string | null;
     due: number;
     binds: boolean;
     own: boolean;
+    payer: string;
+    url: string | null;
   };
 };
 
@@ -92,8 +95,7 @@ describe('a hosted address bound at the payer (PAYER.md, People)', () => {
     const me = await join();
     expect((await sheet(me.url)).pay).toEqual({
       ...{ tracker: door.base, root: me.address, earned: 0, pending: 0, paid: 0, held: 0, why: null, due: 0 },
-      binds: true,
-      own: true,
+      ...{ reason: null, binds: true, own: true, payer: params.payer, url: payerBase },
     });
   });
 
@@ -174,7 +176,7 @@ describe('a hosted address bound at the payer (PAYER.md, People)', () => {
     const plain = await openDoor();
     try {
       const a = await join(unaddressed);
-      expect((await sheet(a.url)).pay).toMatchObject({ binds: false, own: true });
+      expect((await sheet(a.url)).pay).toMatchObject({ binds: false, own: true, payer: params.payer, url: null });
       const r = await post(`${a.url}/payee`, { email: 'person@example.org' });
       expect(r.status).toBe(400);
       expect(((await r.json()) as { error: string }).error).toContain(

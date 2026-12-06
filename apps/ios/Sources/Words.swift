@@ -65,6 +65,21 @@ enum Plain {
         }
     }
 
+    /// Why the payer holds what a person earned, in plain words. The record gives the reason from a closed list
+    /// (docs/ext/QX-27.md, section 2); one this app does not know is said in the words the sheet gave beside it, and
+    /// a hold with no reason given says only that it is held.
+    static func held(_ reason: String?, as written: String?) -> String {
+        reason.flatMap { holds[$0] } ?? written.map { "It is held: \($0)." } ?? "The payer holds it for now."
+    }
+
+    private static let holds = [
+        "unverified": "Stripe does not know who to pay yet. Tap Get paid.",
+        "minimum": "It is under the smallest amount the payer sends at once, and waits for more.",
+        "new_payee": "A first payment waits a few days.",
+        "review": "The payer is looking at a check that failed, or an appeal.",
+        "checks": "The payer is checking who is paid, as it does for everyone.",
+    ]
+
     /// Why an answer is not counted, in plain words. The tracker gives its reason from a closed list
     /// (docs/v2/READING.md section 3); a reason this app does not know is said as the tracker wrote it.
     static func reason(_ why: String?) -> String {
