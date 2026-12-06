@@ -58,7 +58,7 @@ async function fundPageFor(
 async function fundFromForm(payer: Payer, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const form = new URLSearchParams(await bodyOf(req));
   const typed = Object.fromEntries(form);
-  const terms = fundTerms(form);
+  const terms = fundTerms(form, payer.now(), payer.fee);
   if (typeof terms === 'string')
     return fundPageFor(payer, res, form.get('problem'), { status: 400, why: terms, typed });
   try {

@@ -3,13 +3,15 @@
  * after onboarding, as plain text; an event of Stripe's it does not act on, taken and left; a body past the bound
  * refused; and a route it does not have. Then the page a poster funds a problem on (docs/PAYER.md, Money in): served
  * for the problem its address names under a policy that loads and runs nothing, its form taken as the terms and the
- * poster sent on to Checkout, terms that are not taken brought back with the reason, what a person types read as
- * cents, basis points and a day, and every word of the page escaped.
+ * poster sent on to Checkout, terms that are not taken brought back with the reason in the page's own words, what a
+ * person types read as cents, basis points and a day, the page's bounds held to the payer's own, and every word of the
+ * page escaped.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashText } from '@bitquilt/core';
 import { FUND_PAGE_POLICY, basisPointsOf, centsOf, fundPage, fundTerms } from '../src/fund-page.js';
 import { BODY_MAX } from '../src/http.js';
+import { fundAsk } from '../src/money-in.js';
 import { FUNDED_WORDS, NAME_A_PROBLEM_WORDS, NO_PROBLEM_WORDS, ONBOARDED_WORDS } from '../src/server.js';
 import {
   PAYER,
@@ -133,19 +135,34 @@ describe("the payer's routes (PAYER.md, Routes)", () => {
     });
   });
 
+  /** What a person can type that is not taken, each with the reason the page gives, in its own words and units. */
+  const notTaken = (): [Record<string, string>, string][] => [
+    [{ per_square: 'five' }, 'what a square pays: an amount in dollars of a cent or more, such as 5 or 5.00'],
+    [{ per_square: '0' }, 'what a square pays: an amount in dollars of a cent or more, such as 5 or 5.00'],
+    [{ budget: 'plenty' }, 'the most you will pay: an amount in dollars, such as 150 or 150.00'],
+    [{ budget: '4' }, 'the most you will pay: no less than what one square pays'],
+    [{ per_square: '0.10', budget: '0.40' }, 'the most you will pay: with the fee, from $0.50 to $999,999.99'],
+    [{ budget: '1,000,000' }, 'the most you will pay: with the fee, from $0.50 to $999,999.99'],
+    [{ bar: 'most' }, 'the accuracy: a percentage from 0 to 100'],
+    [{ bar: '101' }, 'the accuracy: a percentage from 0 to 100'],
+    [{ until: '15 January' }, 'the day the offer ends: a date'],
+    [{ until: '2027-13-45' }, 'the day the offer ends: a date'],
+    [{ until: day(1) }, 'the day the offer ends: from two days to a year from now'],
+    [{ until: day(367) }, 'the day the offer ends: from two days to a year from now'],
+    [{ email: 'poster at example' }, 'your email: an address for the receipt, or nothing'],
+  ];
+
   it('brings the page back with what was typed and the reason where the terms are not taken', async () => {
     const funds = p.payer.store.funds().length;
-    for (const [typed, why] of [
-      [{ per_square: 'five', budget: '15' }, 'what a square pays: an amount in dollars, such as 5 or 5.00'],
-      [{ per_square: '5', budget: '4' }, 'budget: a whole number of cents of at least per_square'],
-      [{ per_square: '5', budget: '15', until: day(1) }, 'until: from two days to a year and a day from now'],
-    ] as const) {
-      const r = await post({ problem: w.problem, bar: '80', until: day(30), ...typed });
+    for (const [typed, why] of notTaken()) {
+      const fields = { problem: w.problem, per_square: '5', budget: '15', bar: '80', until: day(30), ...typed };
+      const r = await post(fields);
       const page = await r.text();
-      expect(r.status).toBe(400);
+      expect(r.status, why).toBe(400);
       expect(r.headers.get('content-security-policy')).toBe(FUND_PAGE_POLICY);
       expect(page).toContain(`<p class="no">The terms were not taken: ${why}.</p>`);
-      expect(page).toContain(`name="per_square" inputmode="decimal" required value="${typed.per_square}"`);
+      expect(page).toContain(`name="per_square" inputmode="decimal" required value="${fields.per_square}"`);
+      expect(page).toContain(`name="budget" inputmode="decimal" required value="${fields.budget}"`);
     }
     expect(p.payer.store.funds()).toHaveLength(funds);
   });
@@ -155,16 +172,41 @@ describe("the payer's routes (PAYER.md, Routes)", () => {
     expect(['', 'five', '5.123', '-5', '5 dollars'].map(centsOf)).toEqual([null, null, null, null, null]);
     expect(['80', '80%', '99.5', '0', '100'].map(basisPointsOf)).toEqual([8000, 8000, 9950, 0, 10_000]);
     expect(['', 'most', '8000'].map(basisPointsOf)).toEqual([null, null, null]);
+    const now = '2026-12-04T12:00:00.000Z';
     const form = new URLSearchParams({ problem: 'p', per_square: '5', budget: '15', bar: '', until: '2027-01-15' });
-    expect(fundTerms(form)).toEqual({
+    expect(fundTerms(form, now, 0)).toEqual({
       problem: 'p',
       per_square: 500,
       bar: 0,
       budget: 1500,
       until: '2027-01-15T23:59:59.000Z',
     });
-    form.set('until', '15 January');
-    expect(fundTerms(form)).toBe('the day the offer ends: a date');
+  });
+
+  // The page writes the bounds of a fund a second time, in its own words; `fundAsk` is the rule.
+  it('refuses on the page whatever the payer would refuse, and passes on only terms the payer takes', () => {
+    const now = new Date(w.clock.tick).toISOString();
+    const typed = (over: Record<string, string>) =>
+      new URLSearchParams({ problem: w.problem, per_square: '5', budget: '15', bar: '80', until: day(30), ...over });
+    for (const fee of [0, 1000, 2000]) {
+      for (const [over, why] of notTaken()) expect(fundTerms(typed(over), now, fee), why).toBe(why);
+      // The edges of each bound, on the side the payer takes.
+      for (const over of [
+        {},
+        { per_square: '0.01', budget: '0.50' },
+        { per_square: '5', budget: '5' },
+        { budget: fee === 0 ? '999,999.99' : '800,000' },
+        { bar: '0' },
+        { bar: '100' },
+        { until: day(2) },
+        { until: day(365) },
+        { email: 'poster@example.org' },
+      ]) {
+        const terms = fundTerms(typed(over), now, fee);
+        expect(typeof terms, JSON.stringify(over)).toBe('object');
+        expect(typeof fundAsk(terms, now, fee), JSON.stringify(over)).toBe('object');
+      }
+    }
   });
 
   it('builds the page with every word escaped, so a title or what was typed reaches it as text', () => {

@@ -2,8 +2,11 @@
  * The page a poster funds a problem on (docs/PAYER.md, Money in): built on the payer's own server for the problem its
  * address names, every word escaped and no script, with a form that posts the terms back to the payer, which sends the
  * poster on to Stripe's Checkout. What a person types there is dollars, a percentage and a day; the terms the payer
- * holds to QX-27 section 2 are cents, basis points and a time, and this file turns the one into the other.
+ * holds to QX-27 section 2 are cents, basis points and a time, and this file turns the one into the other. It holds
+ * what was typed to the bounds `fundAsk` holds the terms to, written here a second time so that each reason is said in
+ * the page's own words and units; `fundAsk` stays the rule, and takes whatever terms this file passes.
  */
+import { FUND_LEAST, FUND_MOST, UNTIL_LATEST_MS, UNTIL_SOONEST_MS, feeOn } from './money-in.js';
 
 /**
  * The policy the page is served under: nothing loaded and nothing run, its own style alone, no other page framing it,
@@ -48,29 +51,36 @@ export function basisPointsOf(typed: string): number | null {
   return m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : null;
 }
 
+/** Cents as the page says an amount: dollars, with commas and both places. */
+const dollars = (cents: number): string =>
+  `$${Math.floor(cents / 100).toLocaleString('en-US')}.${String(cents % 100).padStart(2, '0')}`;
+
 /**
  * The terms a form carries, as the payer's `/fund` takes them: what a square pays and the budget in cents, the bar in
- * basis points, and the offer's end at the close of the day named, in UTC. Where a field cannot be read, the reason.
+ * basis points, and the offer's end at the close of the day named, in UTC. Where what was typed cannot be read, or is
+ * past a bound the payer holds a fund to at `now` under its fee, the reason, in the page's words.
  */
-export function fundTerms(form: URLSearchParams): Record<string, unknown> | string {
+export function fundTerms(form: URLSearchParams, now: string, fee: number): Record<string, unknown> | string {
   const typed = (name: string): string => (form.get(name) ?? '').trim();
   const per = centsOf(typed('per_square'));
-  if (per === null) return 'what a square pays: an amount in dollars, such as 5 or 5.00';
+  if (per === null || per < 1) return 'what a square pays: an amount in dollars of a cent or more, such as 5 or 5.00';
   const budget = centsOf(typed('budget'));
   if (budget === null) return 'the most you will pay: an amount in dollars, such as 150 or 150.00';
+  if (budget < per) return 'the most you will pay: no less than what one square pays';
+  const total = budget + feeOn(budget, fee);
+  if (total < FUND_LEAST || total > FUND_MOST)
+    return `the most you will pay: with the fee, from ${dollars(FUND_LEAST)} to ${dollars(FUND_MOST)}`;
   const bar = basisPointsOf(typed('bar') || '0');
-  if (bar === null) return 'the accuracy: a percentage from 0 to 100';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(typed('until')) || Number.isNaN(Date.parse(`${typed('until')}T23:59:59.000Z`)))
+  if (bar === null || bar > 10_000) return 'the accuracy: a percentage from 0 to 100';
+  const until = `${typed('until')}T23:59:59.000Z`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(typed('until')) || Number.isNaN(Date.parse(until)))
     return 'the day the offer ends: a date';
+  const ends = Date.parse(until) - Date.parse(now);
+  if (ends < UNTIL_SOONEST_MS || ends > UNTIL_LATEST_MS)
+    return 'the day the offer ends: from two days to a year from now';
   const email = typed('email');
-  return {
-    problem: typed('problem'),
-    per_square: per,
-    bar,
-    budget,
-    until: `${typed('until')}T23:59:59.000Z`,
-    ...(email ? { email } : {}),
-  };
+  if (email && !/^[^\s@]+@[^\s@]+$/.test(email)) return 'your email: an address for the receipt, or nothing';
+  return { problem: typed('problem'), per_square: per, bar, budget, until, ...(email ? { email } : {}) };
 }
 
 /** The page, whole: the problem named, what funding it does, and the form. */
@@ -106,8 +116,8 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.85em;overflow-wrap:anyw
 <main>
 <p class="q">A payer for problems on Quilt, in Stripe's test mode: no real money moves here.</p>
 <h1>Fund a problem</h1>
-<p>The problem, titled by ${esc(v.owner)}: “${esc(v.title)}”</p>
-<p class="q"><code>${esc(v.problem)}</code>, kept at ${esc(v.tracker)}</p>
+<p>The problem: “${esc(v.title)}”</p>
+<p class="q">Published by <code>${esc(v.owner)}</code> as <code>${esc(v.problem)}</code>, and kept at ${esc(v.tracker)}</p>
 ${refused}<p>You set what a square pays and the most you will pay. A square is a piece whose patch passed its check in two independent runs. The payer holds your money, pays the author of each square once its window closes, and sends back what no square earned when the offer ends.</p>
 <form method="post" action="fund">
 <input type="hidden" name="problem" value="${esc(v.problem)}">
