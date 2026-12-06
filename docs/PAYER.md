@@ -94,7 +94,7 @@ A stranger can reach every route, so each one that costs the payer a call to Str
 | A statement | 30 | 300 |
 | A link to onboarding followed | 30 | 600 |
 
-Past a limit the answer is 429, with `retry-after` giving the seconds until the hour ends: `{ error }` for a client, and a line of plain text for a person in a browser. The parameters, the two plain lines and Stripe's events are not counted; an event is held to its signature. The network address is the connection's peer, or, where the peer is a proxy on the same machine or a private network, the last address its `X-Forwarded-For` names that is not one, the rule the tracker reads an address by. The hour's counts are kept in memory, so a restart clears them. A proxy in front may bound the routes more tightly.
+Past a limit the answer is 429, with `retry-after` giving the seconds until the hour ends: `{ error }` for a client, and a line of plain text for a person in a browser. The parameters, the two plain lines and Stripe's events are not counted; an event is held to its signature. The network address is the connection's peer, or, where the peer is a proxy on the same machine or a private network, the last address its `X-Forwarded-For` names that is not one, the rule the tracker reads an address by. The hour's counts are kept in memory, so a restart clears them. A proxy in front may bound the routes more tightly. An on-ramp that binds for its members reaches the payer from one network address, so its members together are held to one address's part, and the on-ramp holds each of its own addresses to twelve bindings an hour.
 
 ## Where it runs
 
@@ -154,7 +154,7 @@ The checks it runs are its own, on a repository it makes, so they run with `sh` 
 - **Sales tax and the forms for workers.** Nothing taxes the fee, and Stripe files the forms for connected accounts once its tax reporting is set in the Dashboard.
 - **`agree` and `score` pieces**, which QX-27 does not pay yet.
 - **The mirror's check** of the payer's lines (QX-27 section 6).
-- **Binding from the hosted on-ramp.** Quilt binds a root that is its own with `quilt payee` and from its page (QX-27 section 5), and any client that signs as the core does can sign a statement; the on-ramp's addresses, and a root a person holds on a phone, wait for the next step of phase 5.
+- **Binding a root held on a phone.** Quilt binds a root that is its own with `quilt payee` and from its page, and the hosted on-ramp binds the root of an address whose key it holds, from the address's own page (QX-27 section 5). Any client that signs as the core does can sign a statement. An address whose key signs for a root a person holds on a phone is bound by that root, which waits for the phone's app.
 - **Account events.** The payer reads an account's capability before each transfer, and Stripe's events about accounts are not taken.
 - **A payout that keeps failing** stays open, and its person is paid nothing else until it is done.
 

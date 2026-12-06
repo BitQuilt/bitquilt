@@ -18,5 +18,8 @@
     "@bitquilt/tracker": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "quilt": "workspace:*"
+  },
+  "devDependencies": {
+    "@bitquilt/payer": "workspace:*"
   }
 }
