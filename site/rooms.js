@@ -6,7 +6,8 @@
 
    What is read, and from where. The list of rooms is the tracker's /search. A room's lines are the on-ramp's reader,
    /window/io with op=room, whose rows come shaped for a screen: the gate applied, a text it refuses counted and not
-   shown, a line taken down told with no text. The map and the author's words are op=open. The grey lines of work, who
+   shown, a line taken down told with no text. The map and the author's words are op=open, with what the problem pays
+   where the tracker keeps the pay (QX-27). The grey lines of work, who
    answered which piece, a piece matched and two answers that disagree, are worked out here from /p/<hash>/answers, so
    they are this page's telling of the record and no part of the room. Worked out from each answer's own time, the log
    only grows: a disagreement later settled keeps its line, and the match comes after it.
@@ -219,6 +220,7 @@
   // A piece's name as a person reads it, as the phone app says it: model/29 is Model 29.
   function pieceName(name) { var t = String(name || '').replace(/[/_-]/g, ' ').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function dollars(cents) { return '$' + Math.floor(cents / 100).toLocaleString('en-US') + '.' + String(cents % 100).padStart(2, '0'); }
   function count(n) { return ['no', 'one', 'two', 'three', 'four', 'five'][n] || String(n); }
   function reason(why) { return why ? (has(REASON, why) ? REASON[why] : why) : 'a decision went against it'; }
 
@@ -592,6 +594,20 @@
     if (c.needs_verify) parts.push(c.needs_verify + ' answered');
     if (c.in_flight || c.sealed) parts.push((c.in_flight || 0) + (c.sealed || 0) + ' being worked');
     W.topic.appendChild(el('p', 'count', parts.join(' · ')));
+    // What the problem pays (QX-27), where its tracker keeps the pay: a line for each offer that stands, and the page
+    // at the payer where anyone funds one. The address is the tracker's word, so it is a link only as a web address.
+    var pay = o.pay;
+    if (pay) {
+      (pay.offers || []).forEach(function (x) {
+        W.topic.appendChild(el('p', 'count', 'Pays ' + dollars(x.per_square) + ' for each piece of code that passes its check, to whoever wrote it, once it has settled'
+          + (x.bar > 0 ? ', if ' + (x.bar / 100) + '% or more of their work here passed its hidden tests' : '')
+          + ' · ' + dollars(x.left) + ' of ' + dollars(x.budget) + ' left · until ' + shortDay(x.until)));
+      });
+      if (typeof pay.fund === 'string' && /^https?:\/\//.test(pay.fund)) {
+        var fund = el('a', null, (pay.offers || []).length ? 'Fund another offer' : 'Fund this problem'); fund.href = pay.fund; fund.target = '_blank'; fund.rel = 'noopener';
+        W.topic.appendChild(add(el('p', 'count'), fund, ' · at the payer this tracker names'));
+      }
+    }
     if (room.piece) {
       var p = pieces.filter(function (x) { return x.name === room.piece; })[0];
       if (p) {

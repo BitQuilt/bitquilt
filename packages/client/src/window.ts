@@ -17,10 +17,10 @@ import { makeLink, parseLink } from './link.js';
 import { phrase, say } from './phrases.js';
 import { inParallel } from './pool.js';
 import type { Quilt } from './quilt.js';
-import { inheritedOf, kindWords, layerByHash, nameOf } from './render.js';
+import { heldWords, inheritedOf, kindWords, layerByHash, nameOf } from './render.js';
 import { type Library, publicLibrary } from './library.js';
 import { askJson } from './resolver.js';
-import type { Asked, Hot, WindowAnswer } from './window-answers.js';
+import type { Asked, Hot, MapPay, MePay, WindowAnswer } from './window-answers.js';
 import { WINDOW_HTML } from './window.generated.js';
 
 export const WINDOW_URI = 'ui://quilt/window.html';
@@ -131,16 +131,48 @@ async function asked(quilt: Quilt): Promise<Asked> {
 }
 
 /**
+ * What a problem pays, as the card shows it (QX-27 sections 2 and 3): the offers that stand on it, each with what is
+ * left of its budget, and the page a poster funds it on where the tracker gives the payer's address; null where its
+ * trackers keep no pay, or name no address and hold no offer on it.
+ */
+async function mapPay(quilt: Quilt, problem: Hash): Promise<MapPay | null> {
+  const [pay, fund] = await Promise.all([quilt.problemPay(problem), quilt.fundPage(problem)]);
+  const payer = pay?.payer ?? fund?.payer;
+  if (!payer) return null;
+  return {
+    payer,
+    offers: (pay?.offers ?? []).map((o) => ({
+      per_square: o.per_square,
+      bar: o.bar,
+      budget: o.budget,
+      left: Math.max(0, o.budget - o.spent - o.held_for_pending),
+      until: o.until,
+    })),
+    fund: fund?.url ?? null,
+  };
+}
+
+/**
+ * What this client's key earned, as the card shows it (QX-27 section 4): the pay is kept by root, so it is read under
+ * the root the standing names, else this key's address; null with no key, or where no tracker keeps the pay.
+ */
+async function mePay(quilt: Quilt, root: string | null): Promise<MePay | null> {
+  const p = root ? await quilt.keyPay(root as Address) : null;
+  return p && { tracker: p.tracker, ...p.root, why: p.root.why && heldWords(p.root.why), binds: Boolean(p.url) };
+}
+
+/**
  * The reader: one op, one JSON answer, small enough for a card (a result over about 150,000 characters never reaches
  * one). `search` is `Quilt.search` with a quilt: link on each row, so the card fills a phrase with it; `open` is a
  * problem's map as the tracker's layer holds it, with each piece's kind, grade and how many have read it, and no
- * briefs, and the latest lines of its room; `room` is one page of that room (QX-25 section 5), the latest, or the
- * lines before the number `before` names, told without the keys this home leaves out, each line's words its signer's
- * own, which the card sets as text and hands to no AI;
+ * briefs, the latest lines of its room, and what it pays where its tracker keeps the pay (QX-27); `room` is one page
+ * of that room (QX-25 section 5), the latest, or the lines before the number `before` names, told without the keys
+ * this home leaves out, each line's words its signer's own, which the card sets as text and hands to no AI;
  * `library` is what the home keeps and serves, names and counts, with no gold answer in it; `hot` is the keys
- * this person follows and `follow` adds or drops one; `me` is who this client is, with its standing and coin and the
- * phrase templates; `totals` is the swarm counted once per problem, by hash, over every tracker's index, with what each
- * tracker lists; `phrases` is the phrase templates alone, for the card on a site, where there is no person to be;
+ * this person follows and `follow` adds or drops one; `me` is who this client is, with its standing, its coin, what
+ * its root earned where a tracker keeps the pay, and the phrase templates; `totals` is the swarm counted once per
+ * problem, by hash, over every tracker's index, with what each tracker lists; `phrases` is the phrase templates
+ * alone, for the card on a site, where there is no person to be;
  * `asked` is what the person asked from their own app that waits, and `handed` marks one of those as handed to an AI,
  * by its id, once the card's button has handed the chat its sentence, and answers with what still waits.
  */
@@ -164,7 +196,12 @@ export async function windowAnswer(quilt: Quilt, input: Record<string, unknown>)
       const { hash, state, tracker, layer, hidden, gold, scrape, superseded } = await quilt.open(str('link'));
       // The room is asked of the trackers only where one answered for the problem: a problem read from what this home
       // keeps, with no tracker reached, has no room to show, and is not made to wait on one.
-      const room = quilt.roomShown(tracker ? await quilt.room(hash, tracker, { limit: ROOM_SHOWN }) : null, state);
+      // The pay is asked for the same way: of a tracker that answered, and not at all of a home read alone.
+      const [listed, pay] = await Promise.all([
+        tracker ? quilt.room(hash, tracker, { limit: ROOM_SHOWN }) : null,
+        tracker ? mapPay(quilt, hash) : null,
+      ]);
+      const room = quilt.roomShown(listed, state);
       const over = layerByHash(layer);
       const p = state.envelope.problem;
       const roots = new Set<string>();
@@ -218,6 +255,7 @@ export async function windowAnswer(quilt: Quilt, input: Record<string, unknown>)
         vendors: [...vendors].sort(),
         pieces,
         room,
+        pay,
       };
     }
     case 'room': {
@@ -260,6 +298,7 @@ export async function windowAnswer(quilt: Quilt, input: Record<string, unknown>)
         problems: me.problems,
         standing,
         coin,
+        pay: await mePay(quilt, standing?.root ?? me.address),
         witness: me.witness?.via ?? null,
         phrases: phrasesOf(),
       };

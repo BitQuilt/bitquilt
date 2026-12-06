@@ -45,6 +45,18 @@ export async function problemPay(door: Door, problem: Hash): Promise<ProblemPay 
 }
 
 /**
+ * The page a poster funds a problem on (PAYER.md, Money in): the `fund` route of the payer the first of the problem's
+ * trackers names with an address, for this problem; null where none names one. A problem with no offer has it too,
+ * since the page is where a first offer is funded.
+ */
+export async function fundPage(door: Door, problem: Hash): Promise<{ payer: string; url: string } | null> {
+  return door.firstAnswer(door.trackersFor(problem), async (t) => {
+    const params = await payAt(door, t);
+    return params?.url ? { payer: params.payer, url: `${params.url}fund?problem=${problem}` } : null;
+  });
+}
+
+/**
  * A root's pay (QX-27 section 4) at the first of this client's trackers that keeps the pay: what it earned, has
  * pending, was paid, has held and why, and is due, every amount 0 where the root has no line yet; null where no
  * tracker keeps the pay.

@@ -16,10 +16,13 @@
  * ask handed, so the person's app shows their AI has it and no other card offers it. An ask is left from another app
  * while this chat stands, so the strip is read again when the card comes back into view and while it is on screen.
  *
- * Five views, as Napster had its tabs: Search, Problem (the map, and under it the problem's room, QX-25), Hot list
- * (the keys followed), Library (what this home keeps and serves), Me; and a status line with the swarm's totals, each
- * problem counted once however many doors hold it. A room's lines are other people's words: the card sets them as
- * text for the person to read and hands none of them to the person's AI, which reads a room through quilt_room.
+ * Five views, as Napster had its tabs: Search, Problem (the map, what the problem pays where its tracker keeps the pay,
+ * QX-27, and under them the problem's room, QX-25), Hot list (the keys followed), Library (what this home keeps and
+ * serves), Me, with what this key's root earned; and a status line with the swarm's totals, each problem counted once
+ * however many doors hold it. Where a tracker names a payer's address, a button opens the page there a poster funds
+ * the problem on: the host asks the person first, and the card says where the page is. A room's lines are other
+ * people's words: the card sets them as text for the person to read and hands none of them to the person's AI, which
+ * reads a room through quilt_room.
  *
  * The same document stands on a site, where no chat holds it: the on-ramp serves it at /window, and `?reader=` names
  * the route beside it that answers the read-only ops over the tracker's own view, so bitquilt.org frames the live
@@ -45,6 +48,7 @@ import type {
   Handle,
   Hot,
   Lib,
+  MapPay,
   Me,
   PieceRow,
   Phrases,
@@ -147,6 +151,9 @@ const placeOf = (url: string): string => {
 const short = (address: string): string =>
   address.length > 12 ? `${address.slice(0, 8)}…${address.slice(-4)}` : address;
 const day = (iso: string): string => iso.slice(0, 10);
+/** Whole cents said as US dollars, as the pay keeps every amount (QX-27 section 1). */
+const dollars = (cents: number): string =>
+  `$${Math.floor(cents / 100).toLocaleString('en-US')}.${String(cents % 100).padStart(2, '0')}`;
 const words = (s: string): string => s.replace(/_/g, ' ');
 /**
  * QX-23 section 3: an inherited square is final where its state on the problem it stands on is `accepted`,
@@ -631,6 +638,41 @@ function roomOf(p: ProblemMap): HTMLElement {
   return box;
 }
 
+/**
+ * A page opened for the person, outside the card: in a chat the host is asked to open it, and asks the person first;
+ * on a site it is a link the person follows in a tab of their own.
+ */
+function pageButton(text: string, url: string): HTMLElement {
+  if (standalone) return h('a', { class: 'b', href: url, target: '_blank', rel: 'noopener' }, text);
+  return btn(text, 'b', () => void app?.openLink({ url }).catch(() => undefined));
+}
+
+/**
+ * What a problem pays (QX-27 sections 2 and 3): a line for each offer that stands, and, where the tracker gives the
+ * payer's address, the page a poster funds the problem on, with where that page is. It says what a square pays and to
+ * whom, and asks no one to work for it.
+ */
+function payOf(pay: MapPay | null): HTMLElement[] {
+  if (!pay) return [];
+  const lines = pay.offers.map((o) =>
+    h(
+      'p',
+      { class: 'meta' },
+      `Pays ${dollars(o.per_square)} for each square of a check piece, to the author of its patch once the square settles and its hidden test passed where one was revealed${o.bar > 0 ? `, from an author whose accuracy on the problem's hidden tests is ${o.bar / 100}% or more` : ''}; ${dollars(o.left)} of ${dollars(o.budget)} left, until ${day(o.until)}.`,
+    ),
+  );
+  if (!pay.fund) return lines;
+  return [
+    ...lines,
+    h(
+      'p',
+      { class: 'meta' },
+      pageButton(pay.offers.length ? 'Fund another offer' : 'Fund this problem', pay.fund),
+      ` ${pay.offers.length ? 'Anyone can fund one' : 'No offer stands on it, and anyone can fund one'}, at the payer its tracker names, ${placeOf(pay.fund.replace(/fund\?problem=.*$/, ''))}.`,
+    ),
+  ];
+}
+
 function drawProblem(): void {
   const p = state.opened;
   if (!p) {
@@ -742,6 +784,7 @@ function drawProblem(): void {
           ),
         ]
       : []),
+    ...payOf(p.pay),
     acts,
     table,
     ...(p.pieces.length > shown.length
@@ -921,6 +964,16 @@ function drawMe(): void {
       ? [
           h('dt', {}, 'Coin'),
           h('dd', {}, `${me.coin.balance} units, ${me.coin.free} free, at ${placeOf(me.coin.home)}`),
+        ]
+      : []),
+    ...(me.pay
+      ? [
+          h('dt', {}, 'Pay'),
+          h(
+            'dd',
+            {},
+            `earned ${dollars(me.pay.earned)}, pending ${dollars(me.pay.pending)}, paid ${dollars(me.pay.paid)}, held ${dollars(me.pay.held)}${me.pay.held > 0 && me.pay.why ? ` (${me.pay.why})` : ''}, due ${dollars(me.pay.due)}, at ${placeOf(me.pay.tracker)}${me.pay.binds ? '. A person is paid once this key is bound to them at the payer: the form is on the page of a Quilt on their own machine, under Me' : ''}`,
+          ),
         ]
       : []),
     ...(me.witness ? [h('dt', {}, 'Witness'), h('dd', {}, me.witness)] : []),

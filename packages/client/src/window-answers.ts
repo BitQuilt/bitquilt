@@ -122,8 +122,38 @@ export interface RoomView extends RoomPageView {
 }
 
 /**
- * The answer to `open`: a problem's map, with each piece's kind, grade and counts, and no briefs, and the latest
- * lines of its room.
+ * What a problem pays, as the card and the site show it (QX-27 sections 2 and 3): the payer the problem's tracker
+ * names, the offers on the problem that stand, each with what a square earns, the accuracy it asks in basis points,
+ * its budget, what is left of it and the day it ends, and, where the tracker gives the payer's address, the page there
+ * a poster funds the problem on. Every amount is a whole number of cents.
+ */
+export interface MapPay {
+  payer: string;
+  offers: { per_square: number; bar: number; budget: number; left: number; until: string }[];
+  fund: string | null;
+}
+
+/**
+ * What a key's root earned, as the card shows it (QX-27 section 4): the tracker that keeps the pay, the root the pay
+ * is kept under, what it earned, has pending, was paid and has held, why it is held, in this client's words for the
+ * closed list of QX-27 section 2, and what is due; and whether the tracker gives the payer an address, where a person
+ * binds a root to be paid. Every amount is a whole number of cents.
+ */
+export interface MePay {
+  tracker: string;
+  root: string;
+  earned: number;
+  pending: number;
+  paid: number;
+  held: number;
+  why: string | null;
+  due: number;
+  binds: boolean;
+}
+
+/**
+ * The answer to `open`: a problem's map, with each piece's kind, grade and counts, and no briefs, the latest lines of
+ * its room, and what it pays where its tracker keeps the pay.
  */
 export interface ProblemMap {
   op: 'open';
@@ -145,6 +175,8 @@ export interface ProblemMap {
   vendors: string[];
   pieces: PieceRow[];
   room: RoomPageView;
+  /** Null where the problem's tracker keeps no pay, or names no payer's address and holds no offer on it. */
+  pay: MapPay | null;
 }
 
 /** The answer to `hot` and to `follow`: the keys this person follows, each with its standing. */
@@ -170,7 +202,7 @@ export interface Lib {
   queued: number;
 }
 
-/** The answer to `me`: who this client is, with its standing and coin and the phrase templates. */
+/** The answer to `me`: who this client is, with its standing, its coin and its pay, and the phrase templates. */
 export interface Me {
   op: 'me';
   address: string | null;
@@ -182,6 +214,8 @@ export interface Me {
   problems: number;
   standing: { tracker: string; standing: number; locked: number; free: number } | null;
   coin: { balance: number; free: number; home: string } | null;
+  /** Null where none of this client's trackers keeps the pay. */
+  pay: MePay | null;
   witness: string | null;
   /** The person's own phrases, each with {link} where a problem's link goes. */
   phrases: Record<string, string>;
