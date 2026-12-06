@@ -3,13 +3,15 @@
  * funds a problem on, a fund asked for, the events Stripe sends, a code for a statement, a statement taken, and the
  * link a person onboards through. What a person reads in a browser is a line of plain text, so nothing in it is read as
  * markup, but for the page a poster funds on, which is built here with every word escaped and no script. Stripe's
- * events are held to their signature over the body as it came, and each is taken once.
+ * events are held to their signature over the body as it came, and each is taken once. Each route that costs the payer
+ * a call to Stripe, a read of the tracker or a row of its database is held to the hour's limits first (`limits.ts`).
  */
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { isHash } from '@bitquilt/core';
 import { FUND_PAGE_POLICY, fundPage, fundTerms } from './fund-page.js';
-import { Refusal, bodyOf, html, json, jsonOf, text } from './http.js';
+import { Refusal, bodyOf, html, json, jsonOf, refusalHeaders, text } from './http.js';
+import { type Counted, clientAddress } from './limits.js';
 import { askFund, problemAt, sessionTold } from './money-in.js';
 import type { Payer } from './payer.js';
 import { bindStatement, newCode, onboardingLink } from './people.js';
@@ -79,11 +81,21 @@ const CHECKOUT_EVENTS = new Set([
   'checkout.session.expired',
 ]);
 
+/** A refusal's reason as a person reads it in a browser: a sentence, in plain text. */
+const sentence = (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`;
+
 /** The payer's answer to one request. */
 export async function handle(payer: Payer, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://payer.local');
   const path = url.pathname;
   const method = req.method ?? 'GET';
+  // Whether a person reads the answer in a browser, where a refusal is a line of plain text and not JSON.
+  let person = false;
+  /** One more of a thing the payer counts, from this request's network address; refused past the hour's limit. */
+  const counted = (what: Counted): void => {
+    const over = payer.counts.take(what, clientAddress(req), payer.now());
+    if (over) throw new Refusal(429, over.why, over.retryAfter);
+  };
   try {
     if (path === '/' && method === 'GET')
       return json(res, 200, {
@@ -95,11 +107,16 @@ export async function handle(payer: Payer, req: IncomingMessage, res: ServerResp
         new_payee_days: payer.newDays,
         fee_basis_points: payer.fee,
       });
-    if (path === '/fund' && method === 'GET') return await fundPageFor(payer, res, url.searchParams.get('problem'));
+    if (path === '/fund' && method === 'GET') {
+      person = true;
+      counted('page');
+      return await fundPageFor(payer, res, url.searchParams.get('problem'));
+    }
     if (path === '/fund' && method === 'POST') {
       // A browser's form says so in its content type; any other post is the terms as JSON.
-      if (String(req.headers['content-type'] ?? '').startsWith('application/x-www-form-urlencoded'))
-        return await fundFromForm(payer, req, res);
+      person = String(req.headers['content-type'] ?? '').startsWith('application/x-www-form-urlencoded');
+      counted('fund');
+      if (person) return await fundFromForm(payer, req, res);
       return json(res, 201, await askFund(payer, await jsonOf(req)));
     }
     if (path === '/funded' && method === 'GET') return text(res, 200, FUNDED_WORDS);
@@ -116,10 +133,18 @@ export async function handle(payer: Payer, req: IncomingMessage, res: ServerResp
       payer.store.see(event.id, event.type, payer.now());
       return json(res, 200, { received: true });
     }
-    if (path === '/code' && method === 'POST') return json(res, 201, newCode(payer));
-    if (path === '/payee' && method === 'POST') return json(res, 201, await bindStatement(payer, await jsonOf(req)));
+    if (path === '/code' && method === 'POST') {
+      counted('code');
+      return json(res, 201, newCode(payer));
+    }
+    if (path === '/payee' && method === 'POST') {
+      counted('payee');
+      return json(res, 201, await bindStatement(payer, await jsonOf(req)));
+    }
     const token = /^\/onboard\/([0-9a-f]{64})$/.exec(path)?.[1];
     if (token && method === 'GET') {
+      person = true;
+      counted('onboard');
       const link = await onboardingLink(payer, token);
       if (!link) return text(res, 404, GONE_WORDS);
       res.writeHead(303, { location: link, 'cache-control': 'no-store' });
@@ -128,7 +153,10 @@ export async function handle(payer: Payer, req: IncomingMessage, res: ServerResp
     if (path === '/onboarded' && method === 'GET') return text(res, 200, ONBOARDED_WORDS);
     throw new Refusal(404, 'no such route');
   } catch (e) {
-    if (e instanceof Refusal) return json(res, e.status, { error: e.message });
+    if (e instanceof Refusal)
+      return person
+        ? text(res, e.status, sentence(e.message), refusalHeaders(e))
+        : json(res, e.status, { error: e.message }, refusalHeaders(e));
     return json(res, 500, { error: `the payer failed: ${(e as Error).message}` });
   }
 }

@@ -4,27 +4,32 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-/** A request refused, with the status the route answers and the reason it gives. */
+/** A request refused, with the status the route answers, the reason it gives, and the seconds to wait where known. */
 export class Refusal extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly retryAfter?: number,
   ) {
     super(message);
   }
 }
 
+/** The headers a refusal adds: when to ask again, where the refusal says. */
+export const refusalHeaders = (e: Refusal): Record<string, string> =>
+  e.retryAfter === undefined ? {} : { 'retry-after': String(e.retryAfter) };
+
 /** The most a request's body may hold: a statement or a fund's terms is far less, and an event Stripe sends is too. */
 export const BODY_MAX = 256 * 1024;
 
-export function json(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+export function json(res: ServerResponse, status: number, body: unknown, more: Record<string, string> = {}): void {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...more });
   res.end(JSON.stringify(body));
 }
 
 /** A line for a person to read, as plain text, so nothing in it is ever read as markup. */
-export function text(res: ServerResponse, status: number, line: string): void {
-  res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+export function text(res: ServerResponse, status: number, line: string, more: Record<string, string> = {}): void {
+  res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...more });
   res.end(`${line}\n`);
 }
 

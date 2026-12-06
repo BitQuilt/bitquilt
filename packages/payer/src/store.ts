@@ -185,6 +185,12 @@ export class PayerStore {
     });
   }
 
+  /** How many people were made after a time: the day's count, which the payer's limit on new people reads. */
+  peopleSince(time: string): number {
+    const row = this.db.prepare('select count(*) as n from people where made > ?').get(time) as { n: number };
+    return row.n;
+  }
+
   addCode(hash: string, until: string): void {
     this.db.prepare('insert into codes (hash, until) values (?, ?)').run(hash, until);
   }

@@ -6,6 +6,7 @@
  */
 import { addressOf, withSlash } from '@bitquilt/core';
 import type { StripeDoor } from './door.js';
+import { Counts } from './limits.js';
 import { offerFund, refundsDue, sessionTold, stripeFeeKept } from './money-in.js';
 import { type PersonView, decide, payOut, postHold, sendPayout, viewOf } from './money-out.js';
 import { payStateAt } from './record.js';
@@ -45,6 +46,8 @@ export interface Payer {
   fee: number;
   now: () => string;
   fetchImpl: typeof fetch;
+  /** What its routes took this hour, which their limits are held by. */
+  counts: Counts;
 }
 
 export function payerOf(o: PayerOptions): Payer {
@@ -55,6 +58,7 @@ export function payerOf(o: PayerOptions): Payer {
     url: withSlash(o.url),
     now: o.now ?? (() => new Date().toISOString()),
     fetchImpl: o.fetchImpl ?? fetch,
+    counts: new Counts(),
   };
 }
 
