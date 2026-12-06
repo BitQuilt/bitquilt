@@ -1,14 +1,14 @@
 /**
  * The store a keeper keeps in (NODE.md section 2): envelopes, blobs, and the lines of each log, a problem's under its
- * hash, the identity log under IDENTITY_LOG and the coin log under COIN_LOG. The mirror's layout under its folder is
- * one (`MirrorFiles`); a tracker's store answers the same methods, as the client's cache does (`Chains` in
- * packages/client), so a node with `keep` and no door keeps with the same steps over its own store, the tracker's. The
- * shape is shared, not imported: the mirror imports the core and the tracker alone.
+ * hash, the identity log under IDENTITY_LOG, the coin log under COIN_LOG and the pay log under PAY_LOG. The mirror's
+ * layout under its folder is one (`MirrorFiles`); a tracker's store answers the same methods, as the client's cache
+ * does (`Chains` in packages/client), so a node with `keep` and no door keeps with the same steps over its own store,
+ * the tracker's. The shape is shared, not imported: the mirror imports the core and the tracker alone.
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Envelope, type Hash, type Receipt, IDENTITY_LOG, isHash } from '@bitquilt/core';
-import { COIN_LOG } from '@bitquilt/tracker';
+import { COIN_LOG, PAY_LOG } from '@bitquilt/tracker';
 
 export interface KeptStore {
   envelopeOf(hash: Hash): Envelope | null;
@@ -35,7 +35,13 @@ export class MirrorFiles implements KeptStore {
     return join(
       this.out,
       'ledger',
-      log === IDENTITY_LOG ? 'identity.jsonl' : log === COIN_LOG ? 'coin.jsonl' : `${log}.jsonl`,
+      log === IDENTITY_LOG
+        ? 'identity.jsonl'
+        : log === COIN_LOG
+          ? 'coin.jsonl'
+          : log === PAY_LOG
+            ? 'pay.jsonl'
+            : `${log}.jsonl`,
     );
   }
 

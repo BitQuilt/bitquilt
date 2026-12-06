@@ -12,7 +12,9 @@
  * QUILT_CHAIN_RPC, QUILT_CHAIN_ID and QUILT_CONTRACTS are shared with the coin's jobs: set, the bin opens the
  * connection and the mirror checks every credit line on the coin log against the deposit the chain holds (the way
  * back); without them the balances of a ledger with credits are not kept and the credits alone refuse nothing, and a
- * `coin:` line says why where the balances reproduce. Exits 1 when anything is refused, so a job notices.
+ * `coin:` line says why where the balances reproduce. Where a source keeps the pay (QX-27), its pay log is copied whole
+ * and its pay state checked the same way, over the heads its /pay/state names, and a `pay:` line says what was held.
+ * Exits 1 when anything is refused, so a job notices.
  */
 import { chainFromEnv, depositAt } from '@bitquilt/coin';
 import { type DepositReader, mirror } from './mirror.js';
@@ -49,6 +51,10 @@ mirror({ trackers, out, anchor, chain, peers, ...(by ? { by } : {}) }).then((rep
   if (report.coin?.credits)
     console.log(`coin: ${report.coin.credits} credit${report.coin.credits === 1 ? '' : 's'} checked against the chain`);
   if (report.coin?.notKept) console.log(`coin: ${report.coin.notKept}`);
+  if (report.pay)
+    console.log(
+      `pay: ${report.pay.lines} lines, ${report.pay.added} new${report.pay.reproduced ? ', its state reproduced' : ''}`,
+    );
   for (const p of report.problems)
     console.log(`${p.hash}: ${p.lines} lines, ${p.added} new${p.complete ? ', complete' : ''}`);
   console.log(`identity: ${report.identity.lines} lines, ${report.identity.added} new`);

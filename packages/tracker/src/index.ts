@@ -129,6 +129,7 @@ export {
   payEventRefusal,
   type PayParams,
   type PayState,
+  type PayFolded,
   type PayOffer,
   type PaySquare,
   type PayRoot,

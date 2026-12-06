@@ -22,6 +22,7 @@ import {
   whole,
 } from '@bitquilt/core';
 import type { Layer } from './challenge.js';
+import type { CoinFolded, LogHead } from './coin.js';
 import { accuracyAt, hiddenTestsOf } from './hidden-tests.js';
 
 /** The extension's number, as the well-known document names it. */
@@ -134,8 +135,23 @@ export interface PayState {
   roots: PayRoot[];
 }
 
+/**
+ * What a pay state was folded over (QX-27 section 5): what the coin's state names of its own fold
+ * (QX-17 section 6), the time the layer was folded at, each problem's chain and the identity log at their heads, and
+ * the coin log's head, null where the tracker carries no coin, since the layer reads that log where it does. With the
+ * pay log to the state's own `head`, these are every chain the pay reads.
+ */
+export interface PayFolded extends CoinFolded {
+  coin: LogHead;
+}
+
 export interface PayLayer {
   state: PayState;
+  /**
+   * The lines of the pay log the fold does not keep, each with why: a tracker's door takes none of them, so one here
+   * is a line a door let past its own rule.
+   */
+  dropped: { id: Hash; type: string; why: string }[];
   /** Whether the event would be kept if received now, and why not. */
   admit(event: Event): { ok: true } | { ok: false; why: string };
 }
@@ -255,9 +271,13 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
     if (!by.has(lower(b.root as string) as Address)) by.set(lower(b.root as string) as Address, at);
     excluded.set(problem, by);
   };
-  for (const { receipt, at, id } of ordered)
-    if ((receipt.event.type === 'offer' || receipt.event.type === 'exclude') && !whyNotTerms(receipt.event, at))
-      keepTerms(receipt.event, id, at);
+  const dropped: PayLayer['dropped'] = [];
+  for (const { receipt, at, id } of ordered) {
+    if (receipt.event.type !== 'offer' && receipt.event.type !== 'exclude') continue;
+    const why = whyNotTerms(receipt.event, at);
+    if (why) dropped.push({ id, type: receipt.event.type, why });
+    else keepTerms(receipt.event, id, at);
+  }
 
   const squares: PaySquare[] = [];
   for (const [problem, list] of offers) {
@@ -292,9 +312,14 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
     if (event.type === 'held' && paid + b.amount > earned) return 'paid and held would come to more than earned';
     return null;
   };
-  for (const { receipt, at } of ordered) {
+  for (const { receipt, at, id } of ordered) {
     const e = receipt.event;
-    if ((e.type !== 'paid' && e.type !== 'held') || whyNotMoney(e, at)) continue;
+    if (e.type === 'offer' || e.type === 'exclude') continue;
+    const why = whyNotMoney(e, at);
+    if (why) {
+      dropped.push({ id, type: e.type, why });
+      continue;
+    }
     const r = rootOf(e.body.root as string);
     if (e.type === 'paid') r.paid += e.body.amount as number;
     else {
@@ -312,6 +337,7 @@ export function payLayer(params: PayParams, lines: Receipt[], layered: Layer, no
       squares,
       roots: [...roots.values()],
     },
+    dropped,
     admit(event) {
       const why =
         event.type === 'offer' || event.type === 'exclude' ? whyNotTerms(event, now) : whyNotMoney(event, now);

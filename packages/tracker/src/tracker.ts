@@ -202,8 +202,11 @@ export interface Context {
   readonly coin: (layered?: Layer, at?: string) => CoinLayer | null;
   /** QX-17: where the coin's log is kept: `here`, another tracker's address, or null where there is no coin. */
   readonly coinHome: () => string | null;
-  /** QX-27: the pay over the layer at now, from the pay log and the parameters; null where this tracker keeps none. */
-  readonly pay: () => PayLayer | null;
+  /**
+   * QX-27: the pay over the layer, from the pay log and the parameters, at the time given or at now; null where this
+   * tracker keeps none.
+   */
+  readonly pay: (layered?: Layer, at?: string) => PayLayer | null;
   /** QX-19: each piece's traces, grade and seams on a problem, read once per layer. */
   readonly tracesOf: (pl: ProblemLayer) => Map<Hash, PieceTraces>;
   /** QX-17 section 5: the burn rate the coin's home publishes, read once where its answer for a lock gives none. */
@@ -323,9 +326,12 @@ function contextOf(options: TrackerOptions): Context {
   }
   const coinHome = (): string | null => (options.coin ? (options.coin.home ?? 'here') : null);
 
-  /** QX-27: the pay over the layer at now, from the pay log and the parameters; null where this tracker keeps none. */
-  function pay(): PayLayer | null {
-    return options.pay ? payLayer(options.pay, store.lines(PAY_LOG), layer(), now()) : null;
+  /**
+   * QX-27: the pay over the layer, from the pay log and the parameters, at the time given or at now; null where this
+   * tracker keeps none.
+   */
+  function pay(layered: Layer = layer(), at: string = now()): PayLayer | null {
+    return options.pay ? payLayer(options.pay, store.lines(PAY_LOG), layered, at) : null;
   }
 
   function view(hash: Hash): ProblemLayer | null {

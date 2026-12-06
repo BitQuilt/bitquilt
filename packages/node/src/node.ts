@@ -161,7 +161,9 @@ export async function start(options: StartOptions): Promise<Node> {
 
   /** The swarm pulled over the store, where this node keeps without a door; with one, the door's pull is the keep. */
   const swarm = (): Promise<MirrorReport | null> =>
-    roles.has('keep') && !tracker ? keepSwarm({ store, sources, by, fetchImpl, coin: false }) : Promise.resolve(null);
+    roles.has('keep') && !tracker
+      ? keepSwarm({ store, sources, by, fetchImpl, coin: false, pay: false })
+      : Promise.resolve(null);
 
   const timers: NodeJS.Timeout[] = [];
   const once = (run: () => Promise<void>): (() => void) => {
