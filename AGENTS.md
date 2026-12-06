@@ -230,7 +230,7 @@ The payer ([docs/PAYER.md](docs/PAYER.md)): a root a tracker names in its pay pa
 
 ### `scripts/`
 
-The builds, and the check a pattern file takes before it goes up.
+The builds, the check a pattern file takes before it goes up, and the rehearsal of the money loop.
 
 | File | What it holds | Carries out |
 | --- | --- | --- |
@@ -240,6 +240,7 @@ The builds, and the check a pattern file takes before it goes up.
 | `build-window.mjs` | The card built from its sources into the file the connector serves, and the client's version read once (`buildWindow`, `version`) | APP.md, The window |
 | `check-pattern.ts` | Whether a pattern file would publish, without a tracker, by the checks `quilt publish` makes | APP.md, Publishing |
 | `notarize.sh` | The Mac app notarized and stapled, then packed as a signed disk image | |
+| `rehearse-pay.ts` | The money loop walked whole in Stripe's test mode: a tracker that names a payer and the payer's routes in one process under a clock it turns, a problem funded, two squares made, a worker paid, a root held, the unspent budget refunded, and the books held to Stripe's balance (`openWorld`, `rehearse`) | PAYER.md, Rehearsing it; QX-27 sections 3 and 4 |
 
 ### `examples/`, the workers
 
