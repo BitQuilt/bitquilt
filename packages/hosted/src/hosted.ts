@@ -714,7 +714,8 @@ export function createHosted(options: HostedOptions): Hosted {
     ]);
     // QX-27: the pay is kept by root, so it is read under the root the standing names, else the address itself. The
     // payer binds a root by that root's own signature (PAYER.md, People), so this address binds one only where the key
-    // held here is the root, which `own` says.
+    // held here is the root, which `own` says; a client that holds the root itself, a phone's app, binds it at the
+    // payer's own address, which `payer` and `url` give.
     const root = (standing?.root ?? member.address) as Address;
     const kept = await q.keyPay(root);
     const pay = kept && {
@@ -723,6 +724,8 @@ export function createHosted(options: HostedOptions): Hosted {
       why: kept.root.why && heldWords(kept.root.why),
       binds: Boolean(kept.url),
       own: root.toLowerCase() === member.address.toLowerCase(),
+      payer: kept.payer,
+      url: kept.url ?? null,
     };
     const made = sheetOf({
       address: member.address as Address,

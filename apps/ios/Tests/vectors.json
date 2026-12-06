@@ -185,5 +185,21 @@
       },
       "sig": "0x61be810e566b9402d0f4c2281846abfeeda8ac56ccf12dfaf4b23b26bea094631fbeb87be12588050a4b00f59cc1c9d3ea57f726295a04dd1d30ea53e3377cca1c"
     }
-  }
+  },
+  "statements": [
+    {
+      "payer": "0x001d3F1ef827552Ae1114027BD3ECF1f086bA0F9",
+      "code": "5f3c9a0e7b1d4c2a8e6f0b9d7c5a3e1f",
+      "email": "person@example.org",
+      "signer": "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318",
+      "signed": "{\"code\":\"5f3c9a0e7b1d4c2a8e6f0b9d7c5a3e1f\",\"email\":\"person@example.org\",\"payer\":\"0x001d3F1ef827552Ae1114027BD3ECF1f086bA0F9\",\"root\":\"0x2c7536E3605D9C16a7a3D7b1898e529396a65c23\",\"sig\":\"0xe64979616b2a82789d9842075bf7ff66cfee1ba821b40893758d41e7897e5ca963e26ad1e8af7faf7dc2e298eab016db48bd22abf89b5913057e46015f1aa02a1b\"}"
+    },
+    {
+      "payer": "0x001d3F1ef827552Ae1114027BD3ECF1f086bA0F9",
+      "code": "5f3c9a0e7b1d4c2a8e6f0b9d7c5a3e1f",
+      "email": null,
+      "signer": "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318",
+      "signed": "{\"code\":\"5f3c9a0e7b1d4c2a8e6f0b9d7c5a3e1f\",\"payer\":\"0x001d3F1ef827552Ae1114027BD3ECF1f086bA0F9\",\"root\":\"0x2c7536E3605D9C16a7a3D7b1898e529396a65c23\",\"sig\":\"0xfdb48221ecd3312dc025641f0b8e5128b23a176973f0347fd8a19527ca7e300b0fd1731924e3e5000933014cb6d8db0b3b4a7f3c85c45044e429e3bb07dddd001c\"}"
+    }
+  ]
 }
