@@ -1,6 +1,6 @@
 /**
  * What the payer's routes answer with (docs/PAYER.md, Routes): a refusal with its status and its reason, JSON, a line
- * of plain text for a person, and a request's body read within a bound.
+ * of plain text for a person, a page under its policy, and a request's body read within a bound.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -26,6 +26,18 @@ export function json(res: ServerResponse, status: number, body: unknown): void {
 export function text(res: ServerResponse, status: number, line: string): void {
   res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
   res.end(`${line}\n`);
+}
+
+/** A page for a person, served under the policy that says what it may load, run and post to. */
+export function html(res: ServerResponse, status: number, page: string, policy: string): void {
+  res.writeHead(status, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': policy,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  });
+  res.end(page);
 }
 
 /** A request's body as text, refused past `BODY_MAX`; what comes past it is read and dropped, so the answer arrives. */
