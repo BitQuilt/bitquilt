@@ -29,6 +29,7 @@ type Sheet = {
     paid: number;
     held: number;
     why: string | null;
+    reason: string | null;
     due: number;
     binds: boolean;
     own: boolean;
@@ -94,7 +95,7 @@ describe('a hosted address bound at the payer (PAYER.md, People)', () => {
     const me = await join();
     expect((await sheet(me.url)).pay).toEqual({
       ...{ tracker: door.base, root: me.address, earned: 0, pending: 0, paid: 0, held: 0, why: null, due: 0 },
-      ...{ binds: true, own: true, payer: params.payer, url: payerBase },
+      ...{ reason: null, binds: true, own: true, payer: params.payer, url: payerBase },
     });
   });
 

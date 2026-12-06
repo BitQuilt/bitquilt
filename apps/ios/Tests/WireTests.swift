@@ -96,13 +96,21 @@ final class WireTests: XCTestCase {
         {"state":"connected","address":"0xab","connector":null,"first":{"name":"n","title":"t","say":"s","about":"a"},
          "groups":[],"standing":{"standing":2,"root":"0xcd"},
          "pay":{"tracker":"https://t.example/","root":"0xcd","earned":123450,"pending":500,"paid":1000,"held":500,
-                "why":"a first payout waits its days","due":121950,"binds":true,"own":false,
+                "why":"a first payout waits its days","reason":"new_payee","due":121950,"binds":true,"own":false,
                 "payer":"0xef","url":"https://payer.example/"}}
         """.utf8)
         let pay = try XCTUnwrap(JSONDecoder().decode(Sheet.self, from: sheet).pay)
         XCTAssertEqual(pay.root, "0xcd")
         XCTAssertEqual([pay.earned, pay.pending, pay.paid, pay.held, pay.due], [123450, 500, 1000, 500, 121950])
         XCTAssertEqual(pay.why, "a first payout waits its days")
+        // A hold is said in the app's own words by the record's reason: the one a person ends themselves points at
+        // the way to end it, a reason this app does not know is said as the sheet wrote it, and one with no reason
+        // says only that it is held.
+        XCTAssertEqual(Plain.held(pay.reason, as: pay.why), "A first payment waits a few days.")
+        XCTAssertEqual(Plain.held("unverified", as: "no person the payer has verified holds this root"),
+                       "Stripe does not know who to pay yet. Tap Get paid.")
+        XCTAssertEqual(Plain.held("some new reason", as: "a reason written later"), "It is held: a reason written later.")
+        XCTAssertEqual(Plain.held(nil, as: nil), "The payer holds it for now.")
         XCTAssertTrue(pay.binds)
         XCTAssertFalse(pay.own)
         XCTAssertEqual(pay.url, "https://payer.example/")

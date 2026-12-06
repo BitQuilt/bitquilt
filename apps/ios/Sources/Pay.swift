@@ -16,8 +16,10 @@ struct Pay: Codable, Equatable {
     let pending: Int
     let paid: Int
     let held: Int
-    /// Why the payer holds what it holds, in the tracker's client's words.
+    /// Why the payer holds what it holds, in the tracker's client's words, and as the record's closed list names
+    /// the reason, which this app says in its own words (Words.swift).
     let why: String?
+    let reason: String?
     let due: Int
     /// Whether the tracker names an address for its payer, where a root is bound to a person.
     let binds: Bool

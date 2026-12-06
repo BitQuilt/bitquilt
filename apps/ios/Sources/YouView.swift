@@ -163,7 +163,7 @@ private struct PaySection: View {
                 note("\(Money.dollars(pay.pending)) more is earned once its answers are final.")
             }
             if pay.held > 0 {
-                note("\(Money.dollars(pay.held)) is held\(pay.why.map { ": \($0)" } ?? "").")
+                note("\(Money.dollars(pay.held)) is not sent yet. \(Plain.held(pay.reason, as: pay.why))")
             }
             if pay.binds {
                 Button("Get paid") { asking = true }

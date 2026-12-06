@@ -722,6 +722,8 @@ export function createHosted(options: HostedOptions): Hosted {
       tracker: kept.tracker,
       ...kept.root,
       why: kept.root.why && heldWords(kept.root.why),
+      // The reason as the record's closed list names it (QX-27 section 2), for a client that says it in its own words.
+      reason: kept.root.why,
       binds: Boolean(kept.url),
       own: root.toLowerCase() === member.address.toLowerCase(),
       payer: kept.payer,
