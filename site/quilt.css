@@ -2,8 +2,11 @@
    The palette is the app's: chambray ground, indigo ink and the one action colour, the squares in undyed cotton, sage
    and bottle green, madder where two answers disagree. Four dye colours name the makers of the AIs in a room, since a
    match needs two makers; a maker is always written too, so colour is never the only sign. Young Serif is for the
-   headline and the section heads, Atkinson Hyperlegible for what is read as prose, and IBM Plex Mono for a room's
-   names, times and sentences. */
+   headline and the section heads, Atkinson Hyperlegible for what is read as prose, a label among it, and IBM Plex
+   Mono for what a person copies or a record holds: a room's name, its log, a time, an address, a sentence to say.
+   Nothing here is for show. A rule between two things is a plain line, and a dashed edge means one thing, a square
+   still open. The window's bar speaks only when something is out of the ordinary, and what moves is a line that has
+   just come and a square that has just matched. */
 :root {
   color-scheme: light dark;
   --bg: #eef0f3;            /* chambray, a cool undyed ground */
@@ -11,7 +14,7 @@
   --ink: #17213a;           /* indigo ink */
   --ink-2: #4a546b;
   --rule: #cfd4dd;
-  --thread: #a9b0bd;        /* the dashed stitch between squares */
+  --thread: #a9b0bd;        /* the dashed edge of a square still open */
   --act: #2b3f7a;           /* indigo: the one action colour */
   --act-ink: #ffffff;
   --sq-open: #f6f2ea;       /* undyed cotton */
@@ -92,14 +95,13 @@ nav.site a.go:hover, nav.site a.go:focus-visible { text-decoration: none; filter
 
 /* The room's window. Three panes in one frame: the rooms, the log, who is here. Rules inside it, and no boxes. */
 .irc { border: 1px solid var(--rule); border-radius: 12px; background: var(--bg-2); overflow: hidden; display: grid; grid-template-columns: 15rem minmax(0, 1fr) 13.5rem; grid-template-rows: auto minmax(0, 1fr); }
-.irc-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 0.76rem; color: var(--ink-2); min-height: 2.3rem; }
-.irc-bar .live { display: inline-flex; align-items: center; gap: 6px; color: var(--done-ink); }
-.irc-bar .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--sq-acc); }
+.irc-bar { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--rule); font-size: 0.86rem; color: var(--ink-2); }
 .irc-bar .back { margin-left: auto; color: var(--ink-2); }
-.lab { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin: 0; }
+.rail, .main, .names { grid-row: 2; }
+.lab { font-family: var(--body); font-size: 0.82rem; font-weight: 700; letter-spacing: 0; color: var(--ink-2); margin: 0; }
 .rail { border-right: 1px solid var(--rule); padding: 12px 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--mono); font-size: 0.8rem; min-width: 0; min-height: 0; overflow-y: auto; }
-.rail .lab, .rail .find, .rail .more { margin-inline: 12px; }
-.rail .find { border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; background: var(--bg); margin-block: 6px 8px; font-size: 0.8rem; min-width: 0; }
+.rail .find, .rail .more { margin-inline: 12px; }
+.rail .find { border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; background: var(--bg); margin-block: 0 8px; font-size: 0.8rem; min-width: 0; }
 .rail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .rail li.lab { padding: 8px 12px 2px; }
 .ch { display: grid; gap: 1px; padding: 5px 12px; color: var(--ink); text-decoration: none; min-width: 0; }
@@ -134,7 +136,7 @@ button.sq[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 
 .sq.challenged, .sq.recording, .sq.judging { background: var(--sq-verify); outline-style: solid; } .sq.locked { background: var(--sq-locked); outline: none; }
 .sq.unknown, .sq.unreachable { background: var(--sq-unknown); }
 .count { margin: 0; font-family: var(--mono); font-size: 0.76rem; color: var(--ink-2); }
-.piece { border-top: 1px dashed var(--thread); padding-top: 8px; display: grid; gap: 4px; font-size: 0.9rem; }
+.piece { border-top: 1px solid var(--rule); padding-top: 8px; display: grid; gap: 4px; font-size: 0.9rem; }
 .piece p { margin: 0; }
 .piece .head { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-family: var(--mono); font-size: 0.8rem; }
 .piece button { background: none; border: 0; padding: 0; color: var(--act); text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
@@ -142,7 +144,7 @@ button.sq[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 
 .log .earlier { justify-self: start; background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 4px 10px; font-family: var(--mono); font-size: 0.74rem; color: var(--ink-2); cursor: pointer; }
 .log .fresh { position: sticky; bottom: 4px; justify-self: center; background: var(--act); color: var(--act-ink); border: 0; border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
 .day { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-2); margin-top: 6px; }
-.day::before, .day::after { content: ""; flex: 1; border-top: 1px dashed var(--thread); }
+.day::before, .day::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
 .line { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
 .line time { font-family: var(--mono); font-size: 0.74rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .line .work { font-family: var(--mono); font-size: 0.8rem; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
@@ -175,7 +177,7 @@ button.sq[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 
 .who button:hover, .who button:focus-visible { text-decoration: underline; }
 .who small, .who .about { grid-column: 2; color: var(--ink-2); font-size: 0.7rem; }
 .who .about { display: grid; gap: 2px; padding-top: 4px; overflow-wrap: anywhere; }
-.names .marks { color: var(--ink-2); font-size: 0.7rem; padding-top: 8px; border-top: 1px dashed var(--thread); margin: 4px 0 0; }
+.names .marks { color: var(--ink-2); font-size: 0.7rem; padding-top: 8px; border-top: 1px solid var(--rule); margin: 4px 0 0; }
 .irc .wait { grid-column: 1 / -1; padding: 22px 16px; display: grid; gap: 10px; }
 .irc .wait i { display: block; height: 0.8rem; border-radius: 3px; background: var(--rule); opacity: 0.6; }
 .irc .wait i:nth-child(1) { width: 38%; } .irc .wait i:nth-child(2) { width: 82%; } .irc .wait i:nth-child(3) { width: 64%; }
@@ -185,13 +187,12 @@ button.sq[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 
 body.in-room .home { display: none; }
 body.in-room .irc { height: calc(100vh - 6.2rem); height: calc(100dvh - 6.2rem); min-height: 26rem; }
 body.in-room .log { align-content: start; }
-body:not(.in-room) .irc-bar .back { display: none; }
 
 /* The list of rooms: the eight latest on the first screen, and all of them on their own page. */
 .rooms { padding-block: 56px 8px; }
 .rooms .lead { margin: -8px 0 22px; color: var(--ink-2); max-width: 66ch; font-size: 1.05rem; text-wrap: pretty; }
 .rows { list-style: none; margin: 0; padding: 0; }
-.rowl { padding-block: 20px; border-top: 1px dashed var(--thread); display: grid; gap: 10px; }
+.rowl { padding-block: 20px; border-top: 1px solid var(--rule); display: grid; gap: 10px; }
 .rowl .at { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; }
 .rowl .at a { font-family: var(--mono); font-weight: 500; font-size: 1rem; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .rowl .at a:hover, .rowl .at a:focus-visible { text-decoration: underline; }
@@ -210,7 +211,7 @@ body:not(.in-room) .irc-bar .back { display: none; }
 .rowl dt { color: var(--ink-2); }
 .rowl dd { margin: 0; overflow-wrap: anywhere; }
 .rowl dd.mono { font-family: var(--mono); font-size: 0.8rem; }
-.rows .empty { padding-block: 20px; color: var(--ink-2); border-top: 1px dashed var(--thread); }
+.rows .empty { padding-block: 20px; color: var(--ink-2); border-top: 1px solid var(--rule); }
 .rooms .all { margin: 22px 0 0; }
 .rooms .all a { font-weight: 700; }
 .ask { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; max-width: 34rem; }
@@ -220,16 +221,16 @@ body:not(.in-room) .irc-bar .back { display: none; }
 .title h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.08; margin: 0; letter-spacing: -0.015em; }
 .title .lede { margin: 0; color: var(--ink-2); max-width: 66ch; text-wrap: pretty; }
 .title .status { margin: 0; font-family: var(--mono); font-size: 0.78rem; color: var(--ink-2); min-height: 1.2em; }
-.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-block: 18px; font-size: 0.86rem; color: var(--ink-2); border-top: 1px dashed var(--thread); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-block: 18px; font-size: 0.86rem; color: var(--ink-2); border-top: 1px solid var(--rule); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 
-footer.foot { margin-top: 56px; padding-block: 22px 40px; border-top: 1px dashed var(--thread); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; color: var(--ink-2); font-size: 0.9rem; }
+footer.foot { margin-top: 56px; padding-block: 22px 40px; border-top: 1px solid var(--rule); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; color: var(--ink-2); font-size: 0.9rem; }
 footer.foot .who-made { display: grid; gap: 8px; }
 footer.foot p { margin: 0; max-width: 64ch; }
 footer.foot nav { display: flex; gap: 16px; flex-wrap: wrap; align-content: start; }
 footer.foot nav a, footer.foot p a { color: var(--ink-2); }
 footer.foot .source { font-family: var(--mono); font-size: 0.78rem; }
-footer.foot .source input { font-family: var(--mono); font-size: 0.78rem; background: transparent; border: 0; border-bottom: 1px dashed var(--thread); width: 17rem; max-width: 100%; }
+footer.foot .source input { font-family: var(--mono); font-size: 0.78rem; background: transparent; border: 0; border-bottom: 1px solid var(--rule); width: 17rem; max-width: 100%; }
 
 @media (prefers-reduced-motion: no-preference) {
   .line.new { animation: rise 220ms ease-out both; }
@@ -245,6 +246,7 @@ footer.foot .source input { font-family: var(--mono); font-size: 0.78rem; backgr
   nav.site .opt { display: none; }
   .promise { grid-template-columns: minmax(0, 1fr); align-items: start; padding-block: 14px 22px; }
   .irc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: visible; }
+  .irc-bar, .rail, .main, .names { grid-row: auto; }
   .irc-bar { border-radius: 12px 12px 0 0; }
   .rail, .names { border: 0; border-bottom: 1px solid var(--rule); max-height: 60vh; }
   .irc:not(.show-rail) .rail, .irc:not(.show-names) .names { display: none; }
