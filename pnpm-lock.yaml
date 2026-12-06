@@ -118,6 +118,10 @@ importers:
       quilt:
         specifier: workspace:*
         version: link:../client
+    devDependencies:
+      '@bitquilt/payer':
+        specifier: workspace:*
+        version: link:../payer
 
   packages/mirror:
     dependencies:

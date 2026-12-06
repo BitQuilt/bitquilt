@@ -7,7 +7,9 @@
  * holds a root, the address's key is that root's delegate: by the root's own `delegate`, which asks nothing of this
  * file, or by a `rotate` the client wrote, which is signed here as the old root at `/mcp/<token>/rotate`. What only
  * that root signs waits here for it: a publish the person's AI drafted is kept under the member's home, listed at
- * `/mcp/<token>/waiting`, and published when the root's client sends its signatures.
+ * `/mcp/<token>/waiting`, and published when the root's client sends its signatures. Where the tracker keeps the pay
+ * and names the payer's address (QX-27), an address whose key is its own root binds that root to a person at the payer
+ * at `/mcp/<token>/payee`, the statement signed here, and the sheet says what the root earned.
  *
  * With a token key set, the on-ramp is also the authorization server for its addresses (QX-18, oauth.ts): a product
  * that connects at `/mcp` holds a token for an address its person presented, and the events posted through that
@@ -64,6 +66,7 @@ import {
   type WindowAnswer,
   type Witness,
   createMcpServer,
+  heldWords,
   isToolName,
   localRunner,
   makeLink,
@@ -293,6 +296,8 @@ interface Waiting {
 
 /** How long a draft waits for its root, how many wait at one address, and how large one may be with its blobs. */
 const WAITING_DAYS = 7;
+/** How many times an hour one address may ask the payer to bind its root, each a code and a statement there. */
+const PAYEE_PER_HOUR = 12;
 const WAITING_MAX = 8;
 const WAITING_BYTES = 4 * 1024 * 1024;
 
@@ -707,6 +712,18 @@ export function createHosted(options: HostedOptions): Hosted {
       q.coin(),
       connected ? q.attention().then((a) => a.items) : Promise.resolve([]),
     ]);
+    // QX-27: the pay is kept by root, so it is read under the root the standing names, else the address itself. The
+    // payer binds a root by that root's own signature (PAYER.md, People), so this address binds one only where the key
+    // held here is the root, which `own` says.
+    const root = (standing?.root ?? member.address) as Address;
+    const kept = await q.keyPay(root);
+    const pay = kept && {
+      tracker: kept.tracker,
+      ...kept.root,
+      why: kept.root.why && heldWords(kept.root.why),
+      binds: Boolean(kept.url),
+      own: root.toLowerCase() === member.address.toLowerCase(),
+    };
     const made = sheetOf({
       address: member.address as Address,
       // The on-ramp keeps no name for a member, so the sheet offers the phrase that chooses one.
@@ -717,7 +734,35 @@ export function createHosted(options: HostedOptions): Hosted {
       wordsDue: false,
       claude: { installed: false, config: '', running: false },
     });
-    return { ...made, url: `${trackerUrl()}mcp/${token}`, standing, coin };
+    return { ...made, url: `${trackerUrl()}mcp/${token}`, standing, coin, pay };
+  }
+
+  /**
+   * An address's root bound to a person at the payer this tracker names (PAYER.md, People): "A person binds a root by
+   * signing a statement with its key", and the key of a hosted address is held here, so the statement is signed here,
+   * as Quilt signs one for a key on a person's own machine. It answers the payer's link to Stripe's hosted onboarding.
+   * An address whose key signs for a root the person holds elsewhere is refused, since that root alone signs for
+   * itself. Held to an hourly limit for each address, since each call asks the payer for a code and a statement.
+   */
+  async function payee(
+    hash: string,
+    body: unknown,
+  ): Promise<Record<string, unknown> | { status: number; error: string }> {
+    const q = quiltFor(hash, undefined);
+    if (!q) return { status: 404, error: 'no such address here' };
+    if (!isRecord(body) || (body.email !== undefined && typeof body.email !== 'string'))
+      return {
+        status: 400,
+        error: 'a binding is { "email": the address Stripe writes to }, or {} once the root is bound',
+      };
+    if (store.hit(`payee:${hash}`, now().slice(0, 13), PAYEE_PER_HOUR))
+      return { status: 429, error: "over the hour's limit for binding from this address" };
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    try {
+      return { ...(await q.bindPayee(email || null)) };
+    } catch (e) {
+      return { status: 400, error: (e as Error).message };
+    }
   }
 
   /**
@@ -999,7 +1044,7 @@ export function createHosted(options: HostedOptions): Hosted {
       }
       return true;
     }
-    if ((m = /^\/mcp\/([0-9a-f]{64})(?:\/(key|sheet|rotate))?$/.exec(path))) {
+    if ((m = /^\/mcp\/([0-9a-f]{64})(?:\/(key|sheet|rotate|payee))?$/.exec(path))) {
       const token = m[1]!;
       if (m[2] === 'sheet') {
         if (method !== 'GET') {
@@ -1042,6 +1087,16 @@ export function createHosted(options: HostedOptions): Hosted {
           secret: decrypt(keySecret, member.keyEnc),
           note: 'This is the key itself. Import it into Quilt with quilt init --secret or --from, and treat this address as spent.',
         });
+        return true;
+      }
+      if (m[2] === 'payee') {
+        if (method !== 'POST') {
+          json(res, 405, { error: 'POST' });
+          return true;
+        }
+        const said = await payee(tokenHash(token), await readJson(req));
+        if ('error' in said && typeof said.status === 'number') json(res, said.status, { error: said.error });
+        else json(res, 200, said);
         return true;
       }
       if (m[2] === 'rotate') {

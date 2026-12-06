@@ -1,9 +1,11 @@
 /**
  * The page a browser gets at a hosted address (the same URL the AI's connector uses): the person's sheet, as the menu
- * bar draws one for a key held at home. Standing, coin and what is owed today; what is wanted from them, each as the
+ * bar draws one for a key held at home. Standing, coin and what is owed today; where the tracker keeps the pay
+ * (QX-27), what the root earned in dollars and a form that binds the root to the person at the payer, whose link to
+ * Stripe's onboarding is shown as a link only where it is a web address; what is wanted from them, each as the
  * sentence to say; the phrases to start with; and the way to take the key home. One self-contained document, as the
  * client's page is: nothing loaded from elsewhere, everything the script puts on the page set with `textContent`.
- * It reads `<address>/sheet` every fifteen seconds while open.
+ * It reads `<address>/sheet` every fifteen seconds while open, and posts the binding to `<address>/payee`.
  */
 export const SHEET_PAGE = `<!doctype html>
 <html lang="en">
@@ -25,10 +27,12 @@ h2{font-size:1.05rem;margin:28px 0 8px}
 .row small{display:block;color:#4a546b}
 button{font:inherit;padding:6px 12px;border-radius:6px;border:1.5px solid #2b3f7a;background:#2b3f7a;color:#fff;cursor:pointer;white-space:nowrap}
 button.plain{background:transparent;color:#2b3f7a}
+form.paid{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+form.paid input{font:inherit;padding:6px 8px;border:1px solid #9aa3b5;border-radius:6px;flex:1;min-width:14em}
 code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 pre{background:#e3e6eb;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all}
 ol{padding-left:1.2em}
-@media (prefers-color-scheme: dark){body{background:#151922;color:#e6e9f0}.row{background:#1e2330}.q,.row small{color:#aab2c5}pre{background:#262c3a}button.plain{color:#9fb4ff;border-color:#9fb4ff}.lit{color:#5fd38a}}
+@media (prefers-color-scheme: dark){body{background:#151922;color:#e6e9f0}.row{background:#1e2330}.q,.row small{color:#aab2c5}pre{background:#262c3a}button.plain{color:#9fb4ff;border-color:#9fb4ff}.lit{color:#5fd38a}form.paid input{background:#1e2330;color:#e6e9f0;border-color:#4a546b}}
 </style>
 </head>
 <body>
@@ -37,6 +41,7 @@ ol{padding-left:1.2em}
 <p class="q" id="who">Reading your sheet…</p>
 <div id="standing"></div>
 <div id="coin"></div>
+<div id="pay"></div>
 <div id="state"></div>
 <div id="groups"></div>
 <h2>Take your key home</h2>
@@ -64,6 +69,40 @@ ol{padding-left:1.2em}
     return row;
   };
   var clock = function (iso) { var d = new Date(iso); return isNaN(d.getTime()) ? iso : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+  var dollars = function (c) { return '$' + Math.floor(c / 100).toLocaleString('en-US') + '.' + String(c % 100).padStart(2, '0'); };
+  // The pay (QX-27): what the root earned, and the form that binds the root to the person at the payer. The form is
+  // drawn once and kept, so what the person typed and the link the payer answered outlive a read of the sheet.
+  var payLine = el('div', null, '');
+  var payHow = el('p', 'q', '');
+  var payForm = el('form', 'paid');
+  var payEmail = el('input'); payEmail.type = 'email'; payEmail.placeholder = 'you@example.org'; payEmail.setAttribute('aria-label', 'The email Stripe writes to');
+  var payButton = el('button', null, 'Get paid'); payButton.type = 'submit';
+  var payOut = el('p', 'q', '');
+  payForm.appendChild(payEmail); payForm.appendChild(payButton);
+  payForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    payOut.textContent = 'Signing and asking the payer…';
+    fetch(location.pathname.replace(/\\/+$/, '') + '/payee', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payEmail.value.trim() ? { email: payEmail.value.trim() } : {}) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (a) {
+        payOut.textContent = '';
+        if (!a.ok || typeof a.j.link !== 'string' || !/^https?:\\/\\//.test(a.j.link)) { payOut.textContent = (a.j && a.j.error) || 'The payer answered no link.'; return; }
+        var link = el('a', null, 'Go on to Stripe, to say who you are and how you are paid'); link.href = a.j.link; link.target = '_blank'; link.rel = 'noopener';
+        payOut.appendChild(link);
+        payOut.appendChild(document.createTextNode(' The link is good until ' + clock(a.j.until) + '. Once Stripe has what it asks, the same button, with the email left empty, leads to your payouts there.'));
+      })
+      .catch(function () { payOut.textContent = 'The tracker did not answer.'; });
+  });
+  var drawPay = function (p) {
+    var box = $('pay');
+    if (!p) { box.textContent = ''; return; }
+    if (!box.firstChild) { box.appendChild(el('h2', null, 'Pay')); box.appendChild(payLine); box.appendChild(payHow); box.appendChild(payForm); box.appendChild(payOut); }
+    payLine.textContent = 'Earned ' + dollars(p.earned) + ', pending ' + dollars(p.pending) + ', paid ' + dollars(p.paid) + ', held ' + dollars(p.held) + (p.held > 0 && p.why ? ' (' + p.why + ')' : '') + ', due ' + dollars(p.due) + '.';
+    payForm.hidden = !(p.binds && p.own);
+    payHow.textContent = !p.binds ? 'This tracker names no address for its payer, so there is nowhere to bind your key yet.'
+      : !p.own ? 'Your key here signs for a root you hold elsewhere, and the payer binds a root by its own signature: bind it from the app that holds the root.'
+      : 'To be paid, bind your key to you at the payer: give the email Stripe writes to, or leave it empty once you are bound, for a new link.';
+  };
   var last = null;
   var render = function (s) {
     $('who').textContent = (s.name ? s.name + ', ' : '') + s.address;
@@ -79,6 +118,7 @@ ol{padding-left:1.2em}
       c.appendChild(el('div', 'q', 'coin, in units: ' + s.coin.free_vested + ' transferable now, ' + s.coin.free + ' free to stake or pay'));
       if (s.coin.pending && s.coin.pending.amount > 0) c.appendChild(el('div', 'q', s.coin.pending.amount + ' owed from the squares verified so far today, paid at ' + clock(s.coin.pending.pays_at)));
     }
+    drawPay(s.pay);
     var state = $('state'); state.textContent = '';
     var groups = $('groups'); groups.textContent = '';
     if (s.state !== 'connected') {

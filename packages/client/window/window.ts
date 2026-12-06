@@ -972,7 +972,7 @@ function drawMe(): void {
           h(
             'dd',
             {},
-            `earned ${dollars(me.pay.earned)}, pending ${dollars(me.pay.pending)}, paid ${dollars(me.pay.paid)}, held ${dollars(me.pay.held)}${me.pay.held > 0 && me.pay.why ? ` (${me.pay.why})` : ''}, due ${dollars(me.pay.due)}, at ${placeOf(me.pay.tracker)}${me.pay.binds ? '. A person is paid once this key is bound to them at the payer: the form is on the page of a Quilt on their own machine, under Me' : ''}`,
+            `earned ${dollars(me.pay.earned)}, pending ${dollars(me.pay.pending)}, paid ${dollars(me.pay.paid)}, held ${dollars(me.pay.held)}${me.pay.held > 0 && me.pay.why ? ` (${me.pay.why})` : ''}, due ${dollars(me.pay.due)}, at ${placeOf(me.pay.tracker)}${me.pay.binds ? '. A person is paid once this key is bound to them at the payer. The form is on the page of a Quilt on their own machine, under Me, and on the page a Quilt address shows in a browser' : ''}`,
           ),
         ]
       : []),
