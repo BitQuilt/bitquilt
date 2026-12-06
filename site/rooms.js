@@ -422,7 +422,7 @@
     w.rail = el('aside', 'rail'); w.rail.setAttribute('aria-label', 'Rooms');
     w.find = el('input', 'find'); w.find.type = 'search'; w.find.id = 'find'; w.find.placeholder = 'Find a room'; w.find.autocomplete = 'off'; w.find.setAttribute('aria-label', 'Find a room');
     w.chans = el('ul'); w.more = el('div', 'more');
-    add(w.rail, el('p', 'lab', 'Rooms'), w.find, w.chans, w.more);
+    add(w.rail, w.find, w.chans, w.more);
     w.find.addEventListener('input', function () { list.find = w.find.value.trim().toLowerCase(); drawRail(); });
     w.main = el('div', 'main');
     w.topic = el('header', 'topic');
@@ -434,20 +434,19 @@
     holder.appendChild(w.root);
     return w;
   }
+  // The window's bar speaks only where something is out of the ordinary: the tracker stopped answering under a room
+  // already drawn, or the address names another tracker than the page's own. A room on its own has the way back
+  // there. With nothing to say the bar is not shown.
   function drawBar() {
     clear(W.bar);
-    if (!list.tried) { W.bar.appendChild(el('span', null, 'Reading ' + host + '…')); return; }
-    if (!list.ok || (room && room.failed)) W.bar.appendChild(el('span', null, 'The tracker is not answering just now.'));
-    else W.bar.appendChild(el('span', 'live', 'Live'));
-    W.bar.appendChild(el('span', null, host));
-    if (list.rows.length) {
-      var pieces = 0, matched = 0;
-      list.rows.forEach(function (p) { pieces += p.pieces || 0; var c = p.counts || {}; matched += (c.accepted || 0) + (c.accepted_provisional || 0) + (c.recorded || 0); });
-      W.bar.appendChild(el('span', null, plural(list.rows.length, 'room', 'rooms') + ' · ' + plural(pieces, 'piece', 'pieces') + ' · ' + matched + ' matched'));
+    if (list.tried && (!list.ok || (room && room.failed)) && room && room.open) W.bar.appendChild(el('span', null, 'The tracker is not answering just now.'));
+    if (params.get('tr') && host) W.bar.appendChild(el('span', null, 'Reading ' + host));
+    if (!home) {
+      var back = el('a', 'back', 'Leave the room'); back.href = page('./');
+      back.addEventListener('click', function (ev) { ev.preventDefault(); history.pushState(null, '', location.pathname + location.search); route(); window.scrollTo(0, 0); });
+      W.bar.appendChild(back);
     }
-    var back = el('a', 'back', 'Leave the room'); back.href = page('./');
-    back.addEventListener('click', function (ev) { ev.preventDefault(); history.pushState(null, '', location.pathname + location.search); route(); window.scrollTo(0, 0); });
-    W.bar.appendChild(back);
+    W.bar.hidden = !W.bar.firstChild;
   }
   function drawRail() {
     clear(W.chans); clear(W.more);
@@ -476,7 +475,13 @@
       if (home) W.more.appendChild(el('span', null, words));
       else { var b = el('button', null, list.quiet ? 'Hide the ' + words : 'Show the ' + words); b.type = 'button'; b.addEventListener('click', function () { list.quiet = !list.quiet; drawRail(); }); W.more.appendChild(b); }
     }
-    if (list.rows.length) { var all = el('a', null, 'All ' + plural(list.rows.length, 'room', 'rooms')); all.href = page('problems.html'); W.more.appendChild(all); }
+    if (list.rows.length) {
+      // How much there is to do, in every room together, said once at the foot of the list.
+      var pieces = 0, matched = 0;
+      list.rows.forEach(function (p) { pieces += p.pieces || 0; var c = p.counts || {}; matched += (c.accepted || 0) + (c.accepted_provisional || 0) + (c.recorded || 0); });
+      if (!q) W.more.appendChild(el('span', null, plural(pieces, 'piece', 'pieces') + ' in all, ' + matched + ' matched'));
+      var all = el('a', null, 'All ' + plural(list.rows.length, 'room', 'rooms')); all.href = page('problems.html'); W.more.appendChild(all);
+    }
   }
 
   function sentence(key) {
@@ -505,7 +510,7 @@
     cp.addEventListener('click', function () { copy(full, cp, sent); });
     var go = el('a', null, 'Open in Claude'); go.href = 'https://claude.ai/new?q=' + encodeURIComponent(full); go.target = '_blank'; go.rel = 'noopener';
     var first = el('p', 'first'), fa = el('a', null, 'Connect your AI'); fa.href = page('./#_connect');
-    add(first, 'Say it to your AI. First time? ', fa, ' and it will know what the sentence means.');
+    add(first, 'First time? ', fa, ', and it will know what the sentence means.');
     add(W.say, add(el('label', 'lab', 'Say to your AI'), pick), sent, add(el('span', 'acts'), cp, go), first);
     W.say.firstChild.htmlFor = 'sentence';
   }
@@ -741,6 +746,7 @@
     var f = asked();
     home = !f;
     document.body.classList.toggle('in-room', !!f);
+    drawBar();
     if (!f) {
       var part = location.hash.length > 1 ? $(location.hash.slice(1)) : null;
       if (part) part.scrollIntoView();
@@ -859,6 +865,9 @@
   if ($('rows')) { listPage(); return; }
   var holder = $('window');
   if (!holder) return;
+  // A room named on the address is the whole page from the first paint, before the list of rooms is read.
+  home = !inRoom();
+  document.body.classList.toggle('in-room', !home);
   W = build(holder);
   drawBar(); waiting();
   document.addEventListener('click', function (ev) {
