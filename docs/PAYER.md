@@ -153,7 +153,6 @@ The checks it runs are its own, on a repository it makes, so they run with `sh` 
 - **Real money.** A live key is refused until the account, its terms and a lawyer's reading exist (PAID-PLAN.md, Outside the code).
 - **Sales tax and the forms for workers.** Nothing taxes the fee, and Stripe files the forms for connected accounts once its tax reporting is set in the Dashboard.
 - **`agree` and `score` pieces**, which QX-27 does not pay yet.
-- **The mirror's check** of the payer's lines (QX-27 section 6).
 - **Binding a root held on a phone.** Quilt binds a root that is its own with `quilt payee` and from its page, and the hosted on-ramp binds the root of an address whose key it holds, from the address's own page (QX-27 section 5). Any client that signs as the core does can sign a statement. An address whose key signs for a root a person holds on a phone is bound by that root, which waits for the phone's app.
 - **Account events.** The payer reads an account's capability before each transfer, and Stripe's events about accounts are not taken.
 - **A payout that keeps failing** stays open, and its person is paid nothing else until it is done.

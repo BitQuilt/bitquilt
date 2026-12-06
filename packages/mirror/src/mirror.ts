@@ -13,9 +13,9 @@
  * on a chain of its own under the hash the room's log begins at:
  *
  *   problems/<hash>.json   blobs/<hash>   ledger/<hash>.jsonl   ledger/identity.jsonl   ledger/coin.jsonl (QX-17)
- *   ledger/<log>.jsonl (a room, QX-25)   names/<owner>/<slug>   outputs/<hash>/output.json
- *   outputs/<hash>/record.json (QX-20)   keys.json   index.json   coin/balances.json
- *   anchors/<problem>/<seq>.ots (QX-12, when asked)
+ *   ledger/pay.jsonl (QX-27)   ledger/<log>.jsonl (a room, QX-25)   names/<owner>/<slug>
+ *   outputs/<hash>/output.json   outputs/<hash>/record.json (QX-20)   keys.json   index.json   coin/balances.json
+ *   pay/state.json (QX-27)   anchors/<problem>/<seq>.ots (QX-12, when asked)
  *
  * No `.head` file is written: the head is the ledger file's last line, stamped under `anchors/`. The mirror reads no
  * chain itself; the bin hands it one when the environment names it.
@@ -35,6 +35,12 @@
  * mirror's own agree, and only where every credit is what the chain holds; with no chain to ask, a ledger with credits
  * keeps no balances, and the credits alone refuse nothing.
  *
+ * The pay (QX-27) is held to the coin's rule: the pay log is copied whole, and the tracker's pay state, what each
+ * square earned and what each root earned, was paid and has held, is kept only where the mirror computes the same with
+ * the tracker's own layer code over what the state says it was folded over, the home's chains as it serves them, cut
+ * at the heads the state names. The payer's lines are held to what was earned by the same fold: a `paid` line it does
+ * not keep says more was paid than the record bears out, and is refused by name.
+ *
  * The keeping is over a store (files.ts: envelopes, blobs and the lines of each log), the mirror's layout under its
  * folder here and a tracker's store in a node (NODE.md section 5): `keep()` is the pull alone, which a node with `keep`
  * and no door runs over its own store, and `mirror()` is the same pull over the files with the publication after it,
@@ -52,6 +58,7 @@ import {
   type ReduceInput,
   IDENTITY_LOG,
   blobProblems,
+  canonical,
   envelopeProblems,
   eventId,
   eventProblems,
@@ -77,10 +84,16 @@ import {
   type CreditLine,
   type Layer,
   type LogHead,
+  type PayFolded,
+  type PayParams,
+  type PayState,
   COIN_LOG,
+  PAY_LOG,
   challengeLayer,
   coinLayer,
   inputRefused,
+  payLayer,
+  payParamsProblems,
   readsNamed,
   recordOutput,
   reduceInputOf,
@@ -110,6 +123,8 @@ export interface MirrorOptions {
   anchor?: boolean | { calendars?: string[] };
   /** QX-17: pull the coin log of a tracker that is the coin's home and reproduce its balances; on unless false. */
   coin?: boolean;
+  /** QX-27: pull the pay log of a tracker that keeps the pay and reproduce its pay state; on unless false. */
+  pay?: boolean;
   /**
    * The way back: what the chain holds at a deposit number, for checking every credit line the ledger kept. Absent,
    * the balances of a ledger with credits on it are not kept, since nothing here can check them; where they reproduce,
@@ -150,6 +165,8 @@ export interface KeepOptions {
   now?: () => string;
   /** QX-17: pull the coin log of a tracker that is the coin's home and reproduce its balances; on unless false. */
   coin?: boolean;
+  /** QX-27: pull the pay log of a tracker that keeps the pay and reproduce its pay state; on unless false. */
+  pay?: boolean;
   chain?: DepositReader | null;
 }
 
@@ -181,6 +198,17 @@ export interface MirrorReport {
     reproduced: boolean | null;
     credits?: number;
     notKept?: string;
+  };
+  /**
+   * QX-27: the pay log held, and whether the tracker's pay state reproduced here: what each square earned and what
+   * each root earned, was paid and has held (null where its state could not be read or does not say what it was folded
+   * over).
+   */
+  pay?: {
+    lines: number;
+    added: number;
+    head: number | null;
+    reproduced: boolean | null;
   };
   refused: string[];
   errors: string[];
@@ -255,8 +283,8 @@ interface Context {
   roomsAsked: Map<string, { line: Hash; log: Hash } | null>;
   /**
    * Each chain this run read and verified, by the address it was read at and as that place served it, for the coin's
-   * check, which folds the home's chains as served and holds the heads its state names to these lines (`servedTo`);
-   * null where the coin is not asked for.
+   * check and the pay's, which fold the home's chains as served and hold the heads its state names to these lines
+   * (`servedTo`); null where neither is asked for.
    */
   served: Map<string, Receipt[]> | null;
 }
@@ -282,7 +310,7 @@ function contextFor(options: KeepOptions): Context {
     by: options.by ?? 'mirror',
     rooms: new Map(),
     roomsAsked: new Map(),
-    served: options.coin === false ? null : new Map(),
+    served: options.coin === false && options.pay === false ? null : new Map(),
   };
 }
 
@@ -307,6 +335,7 @@ async function pull(ctx: Context, options: KeepOptions): Promise<void> {
     await takeHeld(ctx, source);
     await takeIdentity(ctx, source);
     if (options.coin !== false) await takeCoin(ctx, source, options.chain ?? null, listed);
+    if (options.pay !== false) await takePay(ctx, source, listed);
   }
   ctx.report.sources = sources;
   keepTheRest(ctx);
@@ -683,7 +712,8 @@ async function takeCoin(ctx: Context, tracker: string, chain: DepositReader | nu
   const { home: _home, extension: _extension, ...params } = published;
   try {
     const homeUrl = typeof wellKnown?.url === 'string' ? wellKnown.url : null;
-    const served = await servedOver(ctx, tracker, state, before, homeUrl);
+    const coinLog = coinLogAt(tracker, state.head);
+    const served = await servedOver(ctx, tracker, state, before, homeUrl, [coinLog]);
     if (typeof served === 'string') {
       ctx.report.refused.push(`coin: ${served}`);
       coin.reproduced = false;
@@ -725,18 +755,153 @@ async function takeCoin(ctx: Context, tracker: string, chain: DepositReader | nu
   }
 }
 
-/** What the coin's balances are recomputed over: the home's own chains as it serves them, cut where its state says. */
+/** The coin log as a check asks for it: where the home serves it, and the head a state names. */
+const coinLogAt = (tracker: string, head: LogHead): LogAsked => ({
+  url: `${tracker}coin/events`,
+  genesis: COIN_LOG,
+  head,
+  label: `the coin log from ${tracker}`,
+});
+
+/**
+ * What `/pay/state` answers (QX-27 section 5), as the mirror reads it: the pay log's head, the time the pay was
+ * computed at, the offers, the squares and the roots, the lines the fold does not keep, and what it was folded over.
+ */
+interface PayStateRead extends PayState {
+  head: LogHead;
+  dropped: { id: Hash; type: string; why: string }[];
+  folded: PayFolded;
+}
+
+/**
+ * A `/pay/state` answer read as one, or null where it is not: where it does not say what it was folded over, as a
+ * tracker from before the mirror's check.
+ */
+function payStateOf(answer: unknown): PayStateRead | null {
+  if (!isRecord(answer) || !isHead(answer.head ?? null) || typeof answer.at !== 'string') return null;
+  if (![answer.offers, answer.squares, answer.roots, answer.dropped].every(Array.isArray)) return null;
+  const f = answer.folded;
+  if (!isRecord(f) || typeof f.at !== 'string' || !isHead(f.identity) || !isHead(f.coin ?? null)) return null;
+  for (const list of [f.problems, f.refused])
+    if (!Array.isArray(list) || !list.every((p) => isRecord(p) && isHash(p.problem) && isHead(p.head))) return null;
+  const head = (h: unknown): LogHead => (isRecord(h) ? { seq: h.seq as number, hash: h.hash as string } : null);
+  return {
+    ...(answer as unknown as PayStateRead),
+    head: head(answer.head),
+    folded: { ...(f as unknown as PayFolded), coin: head(f.coin) },
+  };
+}
+
+/**
+ * QX-27: the pay log of a tracker that keeps the pay, taken whole as the coin log is, and the pay state it says it
+ * computed: what each square earned and what each root earned, was paid and has held. The state is the tracker's word.
+ * It is kept only where the mirror computes the same with the tracker's own layer code over what the state says it was
+ * folded over, as the home serves it (`servedOver`): each problem's chain and the identity log at the heads it names,
+ * the coin log too where the home carries the coin, since the layer reads it, and the pay log to the state's own head,
+ * with the parameters and the founding standing the home publishes. A state that is not what this run already had from
+ * the home, or that rests on what the home does not serve as named, is refused, and so is one that does not reproduce.
+ * The payer's lines are held to what was earned by the same fold: "the door refuses a `paid` or a `held` that would
+ * come to more than a root earned" (AGENTS.md, rule 15), so a `paid` line this fold does not keep is one a door let
+ * past that rule, and is refused by name, with no state kept. The state is read after the home's list, its problems'
+ * chains and its identity log, and before the pay log, so the log taken after it holds every line the state names. A
+ * state that cannot be read, or does not say what it was folded over, is left for the next run (`reproduced: null`).
+ */
+async function takePay(ctx: Context, tracker: string, listed: Hash[]): Promise<void> {
+  const before = readBefore(ctx, tracker, listed);
+  const wellKnown = (await getJson(ctx, `${tracker}.well-known/quilt`)) as {
+    pay?: (PayParams & { extension?: string }) | null;
+    coin?: { home?: string | null } | null;
+    founding?: unknown;
+    url?: unknown;
+  } | null;
+  const published = wellKnown?.pay ?? null;
+  if (!published) return;
+  const { extension: _extension, ...params } = published;
+  if (payParamsProblems(params).length) return;
+  const state = payStateOf(await getJson(ctx, `${tracker}pay/state`));
+  const log = await takeChain(ctx, `${tracker}pay/events`, PAY_LOG, PAY_LOG, 'pay', 'whole');
+  if (!log) return;
+  const pay: NonNullable<MirrorReport['pay']> = {
+    lines: log.lines.length,
+    added: log.added,
+    head: log.lines[log.lines.length - 1]?.seq ?? null,
+    reproduced: null,
+  };
+  ctx.report.pay = pay;
+  if (!state) return;
+  const refuse = (why: string): void => {
+    ctx.report.refused.push(`pay: ${why}`);
+    pay.reproduced = false;
+  };
+  try {
+    const homeUrl = typeof wellKnown?.url === 'string' ? wellKnown.url : null;
+    // The layer reads the coin log where the home carries the coin, so the fold here reads it to the head named.
+    const carries = Boolean(wellKnown?.coin) && [undefined, null, 'here'].includes(wellKnown?.coin?.home);
+    const logs: LogAsked[] = [
+      { url: `${tracker}pay/events`, genesis: PAY_LOG, head: state.head, label: `the pay log from ${tracker}` },
+      ...(carries ? [coinLogAt(tracker, state.folded.coin)] : []),
+    ];
+    const served = await servedOver(ctx, tracker, state, before, homeUrl, logs, 'pay');
+    if (typeof served === 'string') return refuse(served);
+    const layer = challengeLayer({
+      problems: served.problems,
+      now: state.folded.at,
+      ...(carries ? { coin: served.logs[1]! } : {}),
+      founding: foundingOf(wellKnown?.founding),
+      blobLength: served.blobLength,
+    });
+    const unlike = refusalsUnlike(layer, state.folded, 'pay');
+    if (unlike !== null) return refuse(`${unlike}, from ${tracker}`);
+    const mine = payLayer(params as PayParams, served.logs[0]!, layer, state.at);
+    const at = `at head ${state.head?.seq ?? 0} from ${tracker}`;
+    const over = mine.dropped.find((d) => d.type === 'paid');
+    if (over) return refuse(`the paid line ${over.id} ${at} is not one the record bears out: ${over.why}`);
+    const differs = (['offers', 'squares', 'roots'] as const).find(
+      (part) => canonical(mine.state[part]) !== canonical(state[part]),
+    );
+    if (differs) return refuse(`the pay state ${at} does not reproduce here (its ${differs} differ)`);
+    if (canonical(mine.dropped) !== canonical(state.dropped))
+      return refuse(`the pay state ${at} does not reproduce here (the lines it does not keep differ)`);
+    if (ctx.out) {
+      mkdirSync(join(ctx.out, 'pay'), { recursive: true });
+      const kept = {
+        ...{ head: state.head, at: state.at, params: published },
+        ...{ offers: state.offers, squares: state.squares, roots: state.roots, dropped: state.dropped },
+      };
+      writeFileSync(join(ctx.out, 'pay', 'state.json'), `${JSON.stringify(kept, null, 2)}\n`);
+    }
+    pay.reproduced = true;
+  } catch (err) {
+    ctx.report.errors.push(`pay: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * What the coin's balances and the pay's state are recomputed over: the home's own chains as it serves them, cut where
+ * its state says.
+ */
 interface Served {
   /**
    * Each problem the state names, those it folded in its order and then those it says the core refuses, as the reducer
    * takes it at the time the state says it was folded.
    */
   problems: ReduceInput[];
-  /** The coin log to the state's head. */
-  coin: Receipt[];
+  /** Each log the check asked for beside the problems' chains, to the head it named, in the order asked. */
+  logs: Receipt[][];
   /** Each read a trace on those chains names, measured by its bytes (QX-19 section 2). */
   blobLength: (hash: Hash) => number | null;
 }
+
+/** A log a check asks for beside the problems' chains: where it is served, the hash it begins at, and its head. */
+interface LogAsked {
+  url: string;
+  genesis: Hash;
+  head: LogHead;
+  label: string;
+}
+
+/** The state a check reproduces, by the word its refusals name it with. */
+type StateOf = 'coin' | 'pay';
 
 /**
  * What this run had from the home before it read the home's state: each problem the home listed or whose chain it
@@ -799,21 +964,24 @@ const FOLDED_BEFORE_MS = 5000;
 async function servedOver(
   ctx: Context,
   tracker: string,
-  state: CoinState,
+  state: { at: string; folded: CoinFolded },
   before: ReadBefore,
   homeUrl: string | null,
+  logs: LogAsked[],
+  what: StateOf = 'coin',
 ): Promise<Served | string> {
   const { folded } = state;
   const lag = Date.parse(state.at) - Date.parse(folded.at);
   if (!(lag >= 0 && lag <= FOLDED_BEFORE_MS))
-    return `the coin state from ${tracker} was folded at ${folded.at}, not at its time ${state.at} or in the five seconds before it`;
+    return `the ${what} state from ${tracker} was folded at ${folded.at}, not at its time ${state.at} or in the five seconds before it`;
   const named = new Map([...folded.problems, ...folded.refused].map(({ problem, head }) => [problem, head]));
   const refused = new Set(folded.refused.map(({ problem }) => problem));
   for (const [problem, read] of before.problems) {
-    if (!named.has(problem)) return `the coin state from ${tracker} does not name ${problem}, which it served this run`;
+    if (!named.has(problem))
+      return `the ${what} state from ${tracker} does not name ${problem}, which it served this run`;
     if (before.listed.has(problem) && refused.has(problem))
-      return `the coin state from ${tracker} names ${problem} as refused, which it listed this run`;
-    const short = belowRead(named.get(problem)!, read);
+      return `the ${what} state from ${tracker} names ${problem} as refused, which it listed this run`;
+    const short = belowRead(named.get(problem)!, read, what);
     if (short) return `the chain of ${problem} from ${tracker} ${short}`;
   }
   // A problem the state names as refused, held here and folded over what is held here: the home's word is refuted by
@@ -821,18 +989,23 @@ async function servedOver(
   for (const problem of refused) {
     const held = ctx.store.envelopeOf(problem);
     if (held && inputRefused(reduceInputOf(ctx.store, held, folded.at)) === null)
-      return `the coin state from ${tracker} names ${problem} as refused, and it folds over what this mirror holds`;
+      return `the ${what} state from ${tracker} names ${problem} as refused, and it folds over what this mirror holds`;
   }
-  const shortIdentity = before.identity === null ? null : belowRead(folded.identity, before.identity);
+  const shortIdentity = before.identity === null ? null : belowRead(folded.identity, before.identity, what);
   if (shortIdentity) return `the identity log from ${tracker} ${shortIdentity}`;
-  const coin = await servedTo(ctx, `${tracker}coin/events`, COIN_LOG, state.head, `the coin log from ${tracker}`);
-  if (typeof coin === 'string') return coin;
+  const taken: Receipt[][] = [];
+  for (const log of logs) {
+    const lines = await servedTo(ctx, log.url, log.genesis, log.head, log.label, what);
+    if (typeof lines === 'string') return lines;
+    taken.push(lines);
+  }
   const identity = await servedTo(
     ctx,
     `${tracker}k/events`,
     IDENTITY_LOG,
     folded.identity,
     `the identity log from ${tracker}`,
+    what,
   );
   if (typeof identity === 'string') return identity;
   const envelopes = new Map<Hash, Envelope>();
@@ -847,6 +1020,7 @@ async function servedOver(
       problem,
       head,
       `the chain of ${problem} from ${tracker}`,
+      what,
     );
     if (typeof lines === 'string') return lines;
     chains.set(problem, lines);
@@ -900,7 +1074,7 @@ async function servedOver(
     problems: [...folded.problems, ...folded.refused].map(({ problem }) =>
       reduceInputOf(reader, envelopes.get(problem)!, folded.at),
     ),
-    coin,
+    logs: taken,
     blobLength: (h) => lengths.get(h) ?? null,
   };
 }
@@ -957,8 +1131,9 @@ async function servedTo(
   genesis: Hash,
   head: LogHead,
   label: string,
+  what: StateOf = 'coin',
 ): Promise<Receipt[] | string> {
-  const noLine = () => `${label} has no line ${head!.seq} with the hash the coin state names`;
+  const noLine = () => `${label} has no line ${head!.seq} with the hash the ${what} state names`;
   const cached = ctx.served?.get(url);
   if (cached && (head?.seq ?? 0) <= cached.length) return cutAt(cached, head) ?? noLine();
   const lines = await getLines(ctx, url);
@@ -974,9 +1149,9 @@ async function servedTo(
  * Why a head a state names is earlier than the lines this run read of that chain before the state, or null where it is
  * not: a chain only grows, so a head below what was read is not the chain's.
  */
-function belowRead(head: LogHead, read: number): string | null {
+function belowRead(head: LogHead, read: number, what: StateOf = 'coin'): string | null {
   return (head?.seq ?? 0) < read
-    ? `was read to line ${read} this run, and the coin state names ${head ? `line ${head.seq}` : 'no line'}`
+    ? `was read to line ${read} this run, and the ${what} state names ${head ? `line ${head.seq}` : 'no line'}`
     : null;
 }
 
@@ -1018,14 +1193,15 @@ function reproduceBalances(
   founding: Map<string, number>,
   state: CoinState,
 ): { unlike: string | null; differs: string | undefined; credits: CreditLine[] } {
+  const coin = served.logs[0]!;
   const layer = challengeLayer({
     problems: served.problems,
     now: state.folded.at,
-    coin: served.coin,
+    coin,
     founding,
     blobLength: served.blobLength,
   });
-  const folded = coinLayer({ layer, params, receipts: served.coin, now: state.at });
+  const folded = coinLayer({ layer, params, receipts: coin, now: state.at });
   const mine = Object.fromEntries(folded.balances());
   const roots = [...new Set([...Object.keys(mine), ...Object.keys(state.balances)])].sort();
   const differs = roots.find((r) => JSON.stringify(mine[r] ?? null) !== JSON.stringify(state.balances[r] ?? null));
@@ -1037,13 +1213,13 @@ function reproduceBalances(
  * differ on, or null: the inputs are the home's as served, with a copy of an envelope held here standing for the
  * home's, so the core refuses here what it refused there.
  */
-function refusalsUnlike(layer: Layer, folded: CoinFolded): string | null {
+function refusalsUnlike(layer: Layer, folded: CoinFolded, what: StateOf = 'coin'): string | null {
   for (const { problem } of folded.problems) {
     const why = layer.refused.get(problem);
-    if (why !== undefined) return `the coin state names ${problem} as folded, and the core refuses it here: ${why}`;
+    if (why !== undefined) return `the ${what} state names ${problem} as folded, and the core refuses it here: ${why}`;
   }
   for (const { problem } of folded.refused)
-    if (!layer.refused.has(problem)) return `the coin state names ${problem} as refused, and the core folds it here`;
+    if (!layer.refused.has(problem)) return `the ${what} state names ${problem} as refused, and the core folds it here`;
   return null;
 }
 
@@ -1126,8 +1302,9 @@ function writeIndex(ctx: Context, at: string): void {
 }
 
 /**
- * QX-12: the head of every chain held here (each problem's, the identity log's, the coin log's and each room's taken
- * this run, under the hash its log begins at), stamped outside the ledger when asked; a head already stamped is kept.
+ * QX-12: the head of every chain held here (each problem's, the identity log's, the coin log's, the pay log's and each
+ * room's taken this run, under the hash its log begins at), stamped outside the ledger when asked; a head already
+ * stamped is kept.
  */
 async function anchorAll(ctx: Context, anchor: true | { calendars?: string[] }): Promise<void> {
   const heads: ChainHead[] = [];
@@ -1141,6 +1318,7 @@ async function anchorAll(ctx: Context, anchor: true | { calendars?: string[] }):
   for (const r of ctx.report.rooms) headOf(r.log, r.log);
   headOf(IDENTITY_LOG, 'identity');
   headOf(COIN_LOG, 'coin');
+  headOf(PAY_LOG, 'pay');
   ctx.report.anchors = await anchorHeads({
     out: ctx.out!,
     heads,

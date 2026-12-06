@@ -25,7 +25,7 @@ export const DEFAULT_CALENDARS = [
 
 /** The head of one chain the mirror holds: the last receipt line's sequence and hash. */
 export interface ChainHead {
-  /** The problem hash, or `identity` for the identity log, or `coin` for the coin log. */
+  /** The problem hash, or `identity` for the identity log, `coin` for the coin log, or `pay` for the pay log. */
   problem: string;
   seq: number;
   /** The head's hash, 64 hex characters. */
