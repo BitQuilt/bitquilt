@@ -1,13 +1,16 @@
 /**
- * The payer's routes (docs/PAYER.md, Routes), over Node's own server: the parameters it pays by, a fund asked for, the
- * events Stripe sends, a code for a statement, a statement taken, and the link a person onboards through. What a
- * person reads in a browser is a line of plain text, so nothing in it is read as markup. Stripe's events are held to
- * their signature over the body as it came, and each is taken once.
+ * The payer's routes (docs/PAYER.md, Routes), over Node's own server: the parameters it pays by, the page a poster
+ * funds a problem on, a fund asked for, the events Stripe sends, a code for a statement, a statement taken, and the
+ * link a person onboards through. What a person reads in a browser is a line of plain text, so nothing in it is read as
+ * markup, but for the page a poster funds on, which is built here with every word escaped and no script. Stripe's
+ * events are held to their signature over the body as it came, and each is taken once.
  */
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
-import { Refusal, bodyOf, json, jsonOf, text } from './http.js';
-import { askFund, sessionTold } from './money-in.js';
+import { isHash } from '@bitquilt/core';
+import { FUND_PAGE_POLICY, fundPage, fundTerms } from './fund-page.js';
+import { Refusal, bodyOf, html, json, jsonOf, text } from './http.js';
+import { askFund, problemAt, sessionTold } from './money-in.js';
 import type { Payer } from './payer.js';
 import { bindStatement, newCode, onboardingLink } from './people.js';
 
@@ -22,6 +25,51 @@ export const ONBOARDED_WORDS =
 /** What a person reads where a link is past its hour or was never given. */
 export const GONE_WORDS =
   'This link is past its hour or was never given. Sign a new statement with your key for a new one.';
+
+/** What a person reads where the address names no problem to fund. */
+export const NAME_A_PROBLEM_WORDS =
+  "Name the problem to fund in the address, after fund: ?problem= and the problem's hash.";
+
+/** What a person reads where the tracker holds no problem by the hash named. */
+export const NO_PROBLEM_WORDS = 'The tracker this payer pays for holds no such problem.';
+
+/**
+ * The page a poster funds a problem on, for the problem the address names, with what was typed and why it was not taken
+ * where terms were refused; a line of plain text where no problem is named or the tracker holds none.
+ */
+async function fundPageFor(
+  payer: Payer,
+  res: ServerResponse,
+  problem: string | null,
+  refusal?: { status: number; why: string; typed: Record<string, string> },
+): Promise<void> {
+  if (!isHash(problem)) return text(res, 400, NAME_A_PROBLEM_WORDS);
+  const held = await problemAt(payer, problem);
+  if (!held) return text(res, 404, NO_PROBLEM_WORDS);
+  const view = { problem, ...held, tracker: payer.tracker, fee: payer.fee, now: payer.now() };
+  const page = fundPage(refusal ? { ...view, typed: refusal.typed, refused: refusal.why } : view);
+  return html(res, refusal?.status ?? 200, page, FUND_PAGE_POLICY);
+}
+
+/**
+ * The page's form taken: the terms read from what the person typed and asked as any fund is, and the poster sent on to
+ * the Checkout Session; terms that are not taken bring the page back with what was typed and the reason.
+ */
+async function fundFromForm(payer: Payer, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const form = new URLSearchParams(await bodyOf(req));
+  const typed = Object.fromEntries(form);
+  const terms = fundTerms(form, payer.now(), payer.fee);
+  if (typeof terms === 'string')
+    return fundPageFor(payer, res, form.get('problem'), { status: 400, why: terms, typed });
+  try {
+    const fund = await askFund(payer, terms);
+    res.writeHead(303, { location: fund.url, 'cache-control': 'no-store' });
+    return void res.end();
+  } catch (e) {
+    if (!(e instanceof Refusal)) throw e;
+    return fundPageFor(payer, res, form.get('problem'), { status: e.status, why: e.message, typed });
+  }
+}
 
 /** The events of Stripe's the payer acts on, each about a Checkout Session; any other is taken and left. */
 const CHECKOUT_EVENTS = new Set([
@@ -47,7 +95,13 @@ export async function handle(payer: Payer, req: IncomingMessage, res: ServerResp
         new_payee_days: payer.newDays,
         fee_basis_points: payer.fee,
       });
-    if (path === '/fund' && method === 'POST') return json(res, 201, await askFund(payer, await jsonOf(req)));
+    if (path === '/fund' && method === 'GET') return await fundPageFor(payer, res, url.searchParams.get('problem'));
+    if (path === '/fund' && method === 'POST') {
+      // A browser's form says so in its content type; any other post is the terms as JSON.
+      if (String(req.headers['content-type'] ?? '').startsWith('application/x-www-form-urlencoded'))
+        return await fundFromForm(payer, req, res);
+      return json(res, 201, await askFund(payer, await jsonOf(req)));
+    }
     if (path === '/funded' && method === 'GET') return text(res, 200, FUNDED_WORDS);
     if (path === '/stripe' && method === 'POST') {
       const raw = await bodyOf(req);

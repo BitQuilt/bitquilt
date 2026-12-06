@@ -62,17 +62,20 @@ export function fundAsk(body: unknown, now: string, basisPoints: number): FundAs
   };
 }
 
-/** Whether the tracker holds a problem: it answers its envelope. */
-async function held(payer: Payer, problem: Hash): Promise<boolean> {
+/** A problem as the tracker holds it, by its envelope: its title and its owner, or null where it holds none. */
+export async function problemAt(payer: Payer, problem: Hash): Promise<{ title: string; owner: string } | null> {
   const r = await payer.fetchImpl(`${withSlash(payer.tracker)}p/${problem}`, { signal: AbortSignal.timeout(15_000) });
-  return r.ok;
+  if (!r.ok) return null;
+  const e = (await r.json().catch(() => null)) as { problem?: { title?: unknown; owner?: unknown } } | null;
+  const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+  return { title: text(e?.problem?.title), owner: text(e?.problem?.owner) };
 }
 
 /** A fund asked for: kept as open, with the Checkout Session the poster pays through. */
 export async function askFund(payer: Payer, body: unknown): Promise<{ fund: string; url: string; amount: number }> {
   const ask = fundAsk(body, payer.now(), payer.fee);
   if (typeof ask === 'string') throw new Refusal(400, ask);
-  if (!(await held(payer, ask.problem))) throw new Refusal(400, 'the tracker holds no such problem');
+  if (!(await problemAt(payer, ask.problem))) throw new Refusal(400, 'the tracker holds no such problem');
   const id = `fund_${randomBytes(12).toString('hex')}`;
   const fee = feeOn(ask.budget, payer.fee);
   payer.store.addFund({ id, ...ask, fee, made: payer.now() });

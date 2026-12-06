@@ -19,6 +19,8 @@ Stripe's implementation planner gave the setup on 4 December 2026, for a platfor
 
 A poster asks for a fund at `POST /fund` with the terms its offer will carry, `{ problem, per_square, bar, budget, until }`, and an email for Stripe's receipt where they want one (`askFund`). The terms are held to QX-27 section 2 and to the payer's own bounds: the problem is one the tracker holds; the budget with the fee is from 50 cents to $999,999.99, Stripe's bounds for one charge; and `until` is from two days to a year and a day away, so the offer still stands once a Checkout Session's day is past. The payer answers with the page of a Checkout Session for the budget and the fee.
 
+A person asks the same at a page the payer serves, `GET /fund?problem=<hash>` (`fundPage`): the problem's title and owner as the tracker holds them, what funding does, and a form. They type dollars, a percentage and a day. The form posts to `/fund`, where what they typed is read as cents, basis points and the close of that day in UTC (`fundTerms`) and held as any fund's terms are, and the payer sends them on to the Checkout Session. Terms that are not taken bring the page back with what was typed and the reason. The page holds what was typed to the bounds above itself, so each reason is in its own words and units, dollars and not cents; `fundAsk` stays the rule, and a test holds the two to the same answers. The page is built on the payer's server with every word escaped. It has no script, and its policy loads and runs nothing, lets no other page frame it, and lets its form go to the payer and Stripe's Checkout alone.
+
 Once Stripe says the session is paid, the payer keeps the fund as paid, with the poster's email, signs the offer and posts it on the tracker's pay log (`sessionTold`). It acts on four of Stripe's events, each read again from Stripe before it acts: `checkout.session.completed` and `checkout.session.async_payment_succeeded`, where the session is paid; `checkout.session.async_payment_failed`; and `checkout.session.expired`. An event is taken once, and one whose signature does not hold is refused. The fund is read again once Stripe has answered, so an event and a pass that ask after one session at once sign one offer. A pass asks Stripe after a session no event has told of within a minute, so a lost event loses no fund. Where the tracker refuses the offer, the fund goes back whole.
 
 At the offer's end, once no square under it is pending (QX-27 section 3), what it did not spend goes back to the poster as one refund, with the fee on that part (`refundsDue`).
@@ -69,7 +71,8 @@ Each pass prints the books and Stripe's balance beside them, available and pendi
 | Method | Path | What it does |
 | --- | --- | --- |
 | `GET` | `/` | The parameters it pays by: its root, the tracker, the currency and unit, the minimum, the days a first payout waits, and the fee |
-| `POST` | `/fund` | A fund asked for: `{ fund, url, amount }`, the page of its Checkout Session |
+| `GET` | `/fund?problem=<hash>` | The page a poster funds that problem on, whose form posts to `/fund` |
+| `POST` | `/fund` | A fund asked for. As JSON, it answers `{ fund, url, amount }`, the page of its Checkout Session; as the page's form, it sends the poster on to that page |
 | `GET` | `/funded` | What a poster reads after Checkout, as plain text |
 | `POST` | `/stripe` | Stripe's events, held to their signature |
 | `POST` | `/code` | A code for a statement to sign |
@@ -77,7 +80,7 @@ Each pass prints the books and Stripe's balance beside them, available and pendi
 | `GET` | `/onboard/<token>` | Stripe's onboarding, or the Express Dashboard, made fresh |
 | `GET` | `/onboarded` | What a person reads after onboarding, as plain text |
 
-A refusal is `{ error }` with the reason, and a body is held to 256 KiB.
+A refusal is `{ error }` with the reason, and a body is held to 256 KiB. The page's form is refused with the page again and the reason on it, and an address that names no problem, or one the tracker does not hold, with a line of plain text.
 
 ## Where it runs
 
@@ -148,7 +151,7 @@ The checks it runs are its own, on a repository it makes, so they run with `sh` 
 - `packages/payer/test/people.test.ts`: a code kept by its hash; the statements refused; a person and an account made from a new root, the code taken once; a second root bound by two signatures, and another person's root refused; and the link to onboarding, then to the Express Dashboard, then gone past its hour.
 - `packages/payer/test/money-out.test.ts`: a person paid in one transfer for their roots; `unverified`, `new_payee`, `minimum`, `checks` and `review`, each held and, where it ends, ended before the paid line; a second pass that sends and writes nothing; a payout carried to its end once, through a failed transfer, a lost answer and a tracker that did not take its lines; and every paid line of a pass signed at the pay state's time.
 - `packages/payer/test/record.test.ts`: the payer's reasons held to the tracker's closed list, the pay state's shape, the payer a tracker names, and a refused line told from an unanswered one.
-- `packages/payer/test/server.test.ts`: the parameters, the plain lines a person reads, an event not acted on, a body past its bound, and a route it does not have.
+- `packages/payer/test/server.test.ts`: the parameters, the plain lines a person reads, an event not acted on, a body past its bound, and a route it does not have; and the page a poster funds on: served for the problem named under its policy, its form taken as the terms and the poster sent on to Checkout, refused terms brought back with the reason, what a person types read as cents, basis points and a day, and every word escaped.
 - `packages/payer/test/env.test.ts`: the environment, and a live key refused.
 - `packages/payer/test/stripe.test.ts`: Stripe's events held to their signature with no network; and, where the BitQuilt sandbox's test key is in the Keychain under `bitquilt-payer-stripe-secret-test`, the door against the sandbox, each part skipped where the sandbox cannot take it yet.
 - `packages/payer/test/tripwire.test.ts`: Stripe's library imported in `stripe.ts` and in no other file.
