@@ -169,6 +169,18 @@ describe("the command line's help", () => {
     expect(await events(newer)).toBe(before);
   });
 
+  it('takes a piece by its name where a return or a decline names one, and says when the problem has none of it', async () => {
+    const out = JSON.parse(
+      await cli('return', newer, 'statement/2', '{"verdict":"supports","quote":"as the paper says"}'),
+    ) as { commit: { at: string }; reveal: { queued: boolean } };
+    expect(out).toMatchObject({ commit: { at: base }, reveal: { queued: false } });
+    const piece = (await asCli().open(newer)).state.pieces.find((v) => v.piece.name === 'statement/2')!;
+    expect(piece.reveals.map((r) => r.key)).toContain(loadKey(home)!.address);
+    await expect(cli('return', newer, 'statement/9', '{}')).rejects.toThrow(
+      'no piece named statement/9 on that problem',
+    );
+  });
+
   it('names every command the program takes', async () => {
     const usage = await cli('help');
     const source = readFileSync(join(root, 'packages', 'client', 'src', 'bin.ts'), 'utf8');

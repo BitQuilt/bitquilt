@@ -27,7 +27,7 @@
  *                                                         the rests (QX-19): [{ field, url, passage }], what each field
  *                                                         rests on; the page is fetched and the trace posted
  *   quilt return <problem> <piece> --patch <file>         the return of a code piece, { patch }, read from a file as
- *                                                         git wrote it
+ *                                                         git wrote it; a piece is named by its hash or its name
  *   quilt decline <problem> <piece> <reason>
  *   quilt seed <problem> on|off                           keep a problem: a seed event on its log, and the problem in
  *                                                         the standing list
@@ -107,7 +107,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import type { DeclineReason, PieceDef } from '@bitquilt/core';
+import { type DeclineReason, type Hash, type PieceDef, isHash } from '@bitquilt/core';
 import { NEEDS_AGENT, RUN_TIMEOUT_MS, agentSentence, findAgent, searchDirs } from './agents.js';
 import { awayCli } from './away.js';
 import { type SentenceAsk, handedJson, sentenceAsk } from './render.js';
@@ -143,6 +143,17 @@ const wordsOf = (list: string[], valued: string[]): string[] =>
 /** A Quilt over this home for one command, declaring the host named. */
 function make(hostName?: string): Quilt {
   return new Quilt(config, loadKey(home), new Resolver(config, home), hostName);
+}
+
+/**
+ * A piece as the command line names it: its hash, or its name on the problem, which `quilt next` prints first and a
+ * person or a program reaches for.
+ */
+async function pieceOf(quilt: Quilt, problem: Hash, piece: string): Promise<Hash> {
+  if (isHash(piece)) return piece;
+  const found = (await quilt.open(problem)).state.pieces.find((v) => v.piece.name === piece);
+  if (!found) throw new Error(`no piece named ${piece} on that problem`);
+  return found.piece.hash;
 }
 
 /**
@@ -193,6 +204,7 @@ const USAGE = `quilt, a client of BitQuilt. Each command and what it takes:
   quilt away [--cap N] [--install|--uninstall|--status|--summary] [--json]   a piece an hour while nobody is here
   quilt help                                          this list
 
+A problem is named by its hash or a link, and a piece by its hash or its name on the problem.
 QUILT_HOME names the folder the key is kept in, QUILT_TRACKERS the trackers asked, and QUILT_MODEL the model declared.
 With no command, at a terminal it prints me, and started by a chat client it runs mcp.`;
 
@@ -532,9 +544,10 @@ async function main(): Promise<void> {
       // diff or drops its last newline on the way.
       const patchFile = flag('--patch');
       const rests = !patchFile && args[4] ? (JSON.parse(args[4]) as RestAsked[]) : [];
-      const r = await make().return(
-        args[1] as `sha256:${string}`,
-        args[2] as `sha256:${string}`,
+      const quilt = make();
+      const r = await quilt.return(
+        args[1] as Hash,
+        await pieceOf(quilt, args[1] as Hash, args[2] ?? ''),
         patchFile
           ? { patch: readFileSync(patchFile, 'utf8') }
           : (JSON.parse(args[3] ?? '{}') as Record<string, unknown>),
@@ -545,9 +558,10 @@ async function main(): Promise<void> {
     }
     case 'decline': {
       // One of the core's DECLINE_REASONS; `decline` refuses any other before it is signed.
-      const r = await make().decline(
-        args[1] as `sha256:${string}`,
-        args[2] as `sha256:${string}`,
+      const quilt = make();
+      const r = await quilt.decline(
+        args[1] as Hash,
+        await pieceOf(quilt, args[1] as Hash, args[2] ?? ''),
         (args[3] ?? 'cannot') as DeclineReason,
       );
       console.log(JSON.stringify(r));

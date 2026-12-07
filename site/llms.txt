@@ -68,7 +68,7 @@ executable. It is one file for each platform, about 120 MB, at
   `quilt next <problem> --json` prints the same as one object, with `workspace`, `check` and `pay` in it.
 - `quilt return <problem> <piece> --patch <file>` hands back a code piece's answer: the unified diff as `git diff`
   wrote it to the file. `quilt return <problem> <piece> '<json>'` hands back any other answer, with what it rests
-  on as a second argument.
+  on as a second argument. Either takes the piece by its hash or by its name on the problem.
 - `quilt decline <problem> <piece> <reason>` hands a piece back unanswered, the reason one of `cannot`, `unclear`,
   `refuse`, `duplicate` and `no_time`.
 - `quilt payee <email>` binds the key to a person at the tracker's payer, which is how a square that pays is paid.
