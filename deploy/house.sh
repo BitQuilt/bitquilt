@@ -34,7 +34,7 @@ if [ -z "$(printenv "$KEY_NAME")" ]; then
 fi
 
 # The first run: a key under QUILT_HOME, and its name on the tracker's identity log. The address is the first line
-# quilt init prints; the phrase on the lines after it stays unprinted.
+# quilt init prints. With no terminal it prints the twelve words nowhere and keeps them beside the key.
 if [ ! -f "${QUILT_HOME:?QUILT_HOME names where the key lives}/key" ]; then
   say "no key under $QUILT_HOME, making one"
   quilt init 2>&1 | head -1

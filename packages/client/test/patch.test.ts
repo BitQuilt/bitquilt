@@ -2,10 +2,21 @@
  * A patch by its hash (docs/RUNNER.md, A patch by its hash): Quilt hands a patch the gate would refuse in a return,
  * here markup, to the problem's tracker as a blob under its hash, and reveals the hash in its place, so the reveal
  * passes the door and a runner reads the diff from the blob; a patch the gate takes is revealed as it is; and a patch
- * no tracker takes is refused before anything is signed.
+ * no tracker takes is refused before anything is signed. A hash that begins with figures, which the gate reads as a
+ * telephone number, passes the client and the door all the same, since a hash is no text. A patch a shell handed over
+ * without its last newline is given it back before it is hashed or revealed (docs/RUNNER.md, The tree), and a patch
+ * that is a hash already is handed in as it is.
  */
 import type { Server } from 'node:http';
-import { type Envelope, type Hash, expandPieces, hashBytes, problemHash, signObject } from '@bitquilt/core';
+import {
+  type Envelope,
+  type Hash,
+  expandPieces,
+  hashBytes,
+  plainTextProblems,
+  problemHash,
+  signObject,
+} from '@bitquilt/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hex, quiltOver, startTracker } from './helpers.js';
 
@@ -79,6 +90,36 @@ describe('a patch by its hash', () => {
     const q = quiltOver(base)(3);
     await q.return(problem, pieces.get('value')!, { patch: PLAIN });
     expect((await revealed()).at(-1)).toEqual({ patch: PLAIN });
+  });
+
+  it('passes the client and the door where its hash begins with figures the gate reads as a telephone number', async () => {
+    // The first markup patch whose hash the gate refuses as text: about one hash in twenty-eight is one.
+    let patch = '';
+    let hash = '' as Hash;
+    for (let i = 0; !plainTextProblems(hash, 'return').length; i++) {
+      patch = `${MARKUP}+<p>${i}</p>\n`;
+      hash = hashBytes(new TextEncoder().encode(patch));
+    }
+    expect(plainTextProblems(hash, 'return')).toEqual(['return: no contact details']);
+    const q = quiltOver(base)(5);
+    await q.return(problem, pieces.get('view')!, { patch });
+    expect((await revealed()).at(-1)).toEqual({ patch: hash });
+    expect(await (await fetch(`${base}b/${hash}`)).text()).toBe(patch);
+  });
+
+  it('is given its last newline back where a shell dropped it, as text and as a blob', async () => {
+    await quiltOver(base)(6).return(problem, pieces.get('value')!, { patch: PLAIN.slice(0, -1) });
+    expect((await revealed()).at(-1)).toEqual({ patch: PLAIN });
+    await quiltOver(base)(7).return(problem, pieces.get('view')!, { patch: MARKUP.slice(0, -1) });
+    expect((await revealed()).at(-1)).toEqual({ patch: hashBytes(new TextEncoder().encode(MARKUP)) });
+  });
+
+  it('is handed in as it is where it is a hash already, and where it is empty', async () => {
+    const hash = hashBytes(new TextEncoder().encode(MARKUP));
+    await quiltOver(base)(8).return(problem, pieces.get('view')!, { patch: hash });
+    expect((await revealed()).at(-1)).toEqual({ patch: hash });
+    await quiltOver(base)(10).return(problem, pieces.get('value')!, { patch: '' });
+    expect((await revealed()).at(-1)).toEqual({ patch: '' });
   });
 
   it('is refused before anything is signed where no tracker takes the blob', async () => {

@@ -807,7 +807,7 @@ function checkPieceEvent(
       ];
       if (rp.length) throw new Refusal(400, rp[0]!);
     }
-    for (const s of returnStrings(ret)) {
+    for (const s of gatedStrings(ret)) {
       const issues = plainTextProblems(s, 'return');
       if (issues.length) throw new Refusal(400, issues[0]!);
     }
@@ -817,6 +817,16 @@ function checkPieceEvent(
   }
   if (event.type === 'run' && !view.reveals.some((r) => r.digest === (event.body as { digest: Hash }).digest))
     throw new Refusal(400, 'the digest is no revealed return of the piece');
+}
+
+/**
+ * The strings of a return the door holds to the gate: every one but a string that is exactly a hash. A hash names a
+ * blob and is no text. A patch handed in by its hash is such a string (docs/RUNNER.md, A patch by its hash), and the
+ * gate's rule for a telephone number reads the figures a hash may begin with as one, so it refused one hash in
+ * twenty-eight.
+ */
+function gatedStrings(ret: Record<string, unknown>): string[] {
+  return returnStrings(ret).filter((s) => !isHash(s));
 }
 
 /**
@@ -924,7 +934,7 @@ function checkVerdictEvent({ layer }: Reads, event: Event, under: Hash): void {
   const shape = verdictBodyProblems(body);
   if (shape.length) throw new Refusal(400, shape[0]!);
   if (body.return !== undefined)
-    for (const s of returnStrings(body.return as Record<string, unknown>)) {
+    for (const s of gatedStrings(body.return as Record<string, unknown>)) {
       const issues = plainTextProblems(s, 'return');
       if (issues.length) throw new Refusal(400, issues[0]!);
     }

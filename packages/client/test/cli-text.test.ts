@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,8 @@ import { hex, quiltOver, startTracker, tempHome } from './helpers.js';
  * the command line once left out are there: the owner's gold (QX-16), the version that replaced a problem
  * (QX-19 section 4), what the accepted squares found, and the record pieces' readings (QX-20). quilt_read opens with
  * what quilt_open says, the replaced-by line included. `quilt next --json` prints the piece as handedJson makes it, as
- * before.
+ * before. And the command line's help: `quilt help`, `--help` and `-h` print the commands and run none of them, after
+ * a command as before one, and the list names every command the program takes.
  */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const run = promisify(execFile);
@@ -147,5 +149,44 @@ describe('the command line says what the tools say', () => {
     expect(text).toContain(`of problem ${newer}`);
     expect(text.endsWith(`\nThe claim was posted to ${base}.`)).toBe(true);
     expect(await cli('next', newer)).toBe(`${text}\n`);
+  });
+});
+
+describe("the command line's help", () => {
+  /** The events on a problem's log, as many as the tracker holds. */
+  const events = async (problem: Hash): Promise<number> =>
+    (await (await fetch(`${base}p/${problem}/events`)).text()).split('\n').filter(Boolean).length;
+
+  it('prints the commands for `quilt help`, `--help` and `-h`, and runs no command it follows', async () => {
+    const usage = await cli('help');
+    expect(usage).toMatch(/^quilt, a client of BitQuilt\. Each command and what it takes:\n/);
+    expect(await cli('--help')).toBe(usage);
+    expect(await cli('-h')).toBe(usage);
+    // After a command it is still help: once, `quilt return --help` posted a commit to a problem named --help.
+    const before = await events(newer);
+    expect(await cli('return', '--help')).toBe(usage);
+    expect(await cli('next', newer, '--help')).toBe(usage);
+    expect(await events(newer)).toBe(before);
+  });
+
+  it('takes a piece by its name where a return or a decline names one, and says when the problem has none of it', async () => {
+    const out = JSON.parse(
+      await cli('return', newer, 'statement/2', '{"verdict":"supports","quote":"as the paper says"}'),
+    ) as { commit: { at: string }; reveal: { queued: boolean } };
+    expect(out).toMatchObject({ commit: { at: base }, reveal: { queued: false } });
+    const piece = (await asCli().open(newer)).state.pieces.find((v) => v.piece.name === 'statement/2')!;
+    expect(piece.reveals.map((r) => r.key)).toContain(loadKey(home)!.address);
+    await expect(cli('return', newer, 'statement/9', '{}')).rejects.toThrow(
+      'no piece named statement/9 on that problem',
+    );
+  });
+
+  it('names every command the program takes', async () => {
+    const usage = await cli('help');
+    const source = readFileSync(join(root, 'packages', 'client', 'src', 'bin.ts'), 'utf8');
+    // The commands are the cases of main's switch, each at its indent of four.
+    const commands = [...source.matchAll(/^ {4}case '([a-z]+)':/gm)].map((m) => m[1]!);
+    expect(commands.length).toBeGreaterThan(30);
+    for (const c of commands) expect(usage, `the usage names quilt ${c}`).toContain(`\n  quilt ${c}`);
   });
 });

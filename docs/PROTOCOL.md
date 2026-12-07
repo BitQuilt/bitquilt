@@ -218,7 +218,7 @@ With nothing for the key, `next` answers `{ piece: null, unaffordable }`, adding
 | `unaffordable` | Staked pieces kept from the key |
 | `seams` | Where two readings differ (QX-19 section 4) |
 
-`quilt next --json` prints the piece as `handedJson` in `packages/client/src/render.ts` makes it: it adds `problem`, `owner`, `posted` and `lock`; gives `kind` as the kind's words, `{ kind, extension, strength, says, weakest }`, in place of those five fields; gives `seams` as words; and drops `workspace`, `check` and `unaffordable`.
+`quilt next --json` prints the piece as `handedJson` in `packages/client/src/render.ts` makes it: it adds `problem`, `owner`, `posted`, `lock` and `pay`; gives `kind` as the kind's words, `{ kind, extension, strength, says, weakest }`, in place of those five fields; gives `seams` as words; and drops `unaffordable`. Its `pay` is what the piece's square pays where a tracker keeps the pay (QX-27 section 3): the offer with budget left for it as `{ per_square, bar, budget, left, until, says }`, the amounts in whole cents and `says` the sentence quilt_next says of it, and null where the square pays nothing. A program that works a code piece reads its repository, its commit and its check from `workspace` and `check`, and what the work pays from `pay`.
 
 ### The node's routes
 

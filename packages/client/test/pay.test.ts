@@ -15,6 +15,7 @@ import type { AddressInfo } from 'node:net';
 import { type Hash, type Unsigned, addressOf, hashCanonical, signEvent, withSlash } from '@bitquilt/core';
 import { PayerStore, type StripeDoor, listen, payerOf } from '@bitquilt/payer';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { handedJson, piecePayText } from '../src/render.js';
 import { runTool } from '../src/tools.js';
 import { hex, quiltOver, startTracker } from './helpers.js';
 
@@ -49,7 +50,11 @@ describe('the pay as Quilt says it (QX-27)', () => {
   let make: ReturnType<typeof quiltOver>;
   const clock = { t: Date.now() };
   const until = new Date(clock.t + 30 * 24 * HOUR).toISOString();
-  const problems: Record<'rich' | 'spent', Hash> = { rich: '' as Hash, spent: '' as Hash };
+  const problems: Record<'rich' | 'spent' | 'program', Hash> = {
+    rich: '' as Hash,
+    spent: '' as Hash,
+    program: '' as Hash,
+  };
 
   /** A post the tracker took. */
   async function took(path: string, event: unknown): Promise<void> {
@@ -61,8 +66,11 @@ describe('the pay as Quilt says it (QX-27)', () => {
     expect(r.status, await r.clone().text()).toBeLessThan(300);
   }
 
-  /** A problem of two code pieces with the payer's offer on it, and a patch on `fix` that two runners passed. */
-  async function paid(slug: string, offer: { per_square: number; bar: number; budget: number }): Promise<Hash> {
+  /**
+   * A problem of two code pieces with the payer's offer on it, and a patch on `fix`, by the key numbered, that two
+   * runners passed.
+   */
+  async function paid(slug: string, offer: { per_square: number; bar: number; budget: number }, by = 2): Promise<Hash> {
     const p = (
       await make(9).publish({
         title: `Two functions to fix, ${slug}`,
@@ -73,7 +81,7 @@ describe('the pay as Quilt says it (QX-27)', () => {
       })
     ).hash;
     await took('pay/events', ev(payerKey, 'offer', { problem: p, ...offer, until }));
-    const q = make(2, 'anthropic/claude');
+    const q = make(by, 'anthropic/claude');
     const fix = (await q.open(p)).state.pieces.find((x) => x.piece.name === 'fix')!.piece.hash;
     await q.return(p, fix, { patch: PATCH });
     const digest = hashCanonical({ patch: PATCH });
@@ -87,6 +95,8 @@ describe('the pay as Quilt says it (QX-27)', () => {
     make = quiltOver(base);
     problems.rich = await paid('rich', { per_square: 500, bar: 8000, budget: 1500 });
     problems.spent = await paid('spent', { per_square: 500, bar: 0, budget: 500 });
+    // A third, its patch by another author, so the first author's pay is the two problems' above.
+    problems.program = await paid('program', { per_square: 500, bar: 0, budget: 1500 }, 11);
   });
   afterAll(() => new Promise<void>((done) => server.close(() => done())));
 
@@ -107,6 +117,24 @@ describe('the pay as Quilt says it (QX-27)', () => {
     );
     const spent = (await runTool(make(6, 'openai/gpt-6-luna'), 'quilt_next', { problem: problems.spent })).text;
     expect(spent.split('\n')).toContain('The offers on this problem (QX-27) have no budget left for another square.');
+  });
+
+  it('hands a program the same in `quilt next --json`: the workspace, the check, and the pay in cents with its sentence', async () => {
+    const q = make(7, 'openai/gpt-6-luna');
+    const handed = await q.next(problems.program);
+    const pay = await q.problemPay(handed.hash);
+    const json = handedJson(handed, undefined, pay);
+    expect(json.name).toBe('next');
+    expect(json.workspace).toEqual({ repo: 'https://example.org/r', base: 'abc' });
+    expect(json.check).toEqual({ file: 'checks/next/check' });
+    // One square is pending on the offer, so 1000 of its 1500 cents are left for another.
+    const says = piecePayText(pay, 'check');
+    expect(says).toMatch(/^Its square pays \$5\.00 \(QX-27\) to the author of its patch once it settles/);
+    expect(json.pay).toEqual({ per_square: 500, bar: 0, budget: 1500, left: 1000, until, says });
+    // Nothing where no offer has budget left for another square, and nothing where the tracker keeps no pay.
+    const spent = { ...pay!, offers: pay!.offers.map((o) => ({ ...o, spent: o.budget })) };
+    expect(handedJson(handed, undefined, spent).pay).toBeNull();
+    expect(handedJson(handed).pay).toBeNull();
   });
 
   it("says a root's pay in quilt_me: pending while the windows are open, then earned and held with why", async () => {

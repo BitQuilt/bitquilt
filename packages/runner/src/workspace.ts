@@ -161,7 +161,10 @@ export async function prepare(o: PrepareOptions): Promise<Prepared> {
     let applied = typeof o.patch === 'string';
     if (applied && (o.patch as string).trim()) {
       const file = join(root, 'patch.diff');
-      await writeFile(file, o.patch as string);
+      // "A patch that lacks its last newline is given it before it is applied" (docs/RUNNER.md, The tree): a shell's
+      // command substitution drops it, and git calls such a patch corrupt.
+      const patch = o.patch as string;
+      await writeFile(file, patch.endsWith('\n') ? patch : `${patch}\n`);
       try {
         await run('git', ['apply', '--whitespace=nowarn', file], { cwd: dir, env: gitEnv(root) });
       } catch {

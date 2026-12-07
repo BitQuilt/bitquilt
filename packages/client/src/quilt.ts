@@ -481,19 +481,22 @@ export class Quilt {
   /**
    * A patch the gate would refuse in a return, as code with a link or markup is, put on the problem's trackers as a
    * blob under its hash, with the hash handed in its place: a runner reads the patch from the blob
-   * (docs/RUNNER.md, A patch by its hash). A return that is not a lone patch, a patch the gate takes, and a return on a
-   * piece this client knows is no `check` or `score` piece are handed in as they are. A patch no tracker took is
-   * thrown, before anything is signed.
+   * (docs/RUNNER.md, A patch by its hash). A return that is not a lone patch, a patch that is a hash already, and a
+   * return on a piece this client knows is no `check` or `score` piece are handed in as they are, and a patch the gate
+   * takes is handed in whole, its last newline given back where a shell dropped it. A patch no tracker took is thrown,
+   * before anything is signed.
    */
   private async patchByHash(
     ret: Record<string, unknown>,
     verifier: string | undefined,
     trackers: string[],
   ): Promise<Record<string, unknown>> {
-    const patch = ret.patch;
     if (verifier !== undefined && verifier !== 'check' && verifier !== 'score') return ret;
-    if (Object.keys(ret).length !== 1 || typeof patch !== 'string' || !plainTextProblems(patch, 'return').length)
-      return ret;
+    if (Object.keys(ret).length !== 1 || typeof ret.patch !== 'string' || isHash(ret.patch)) return ret;
+    // A patch a shell handed over without its last newline, as command substitution leaves it, is given the newline
+    // back: git calls a patch without it corrupt, and a runner could not apply it (docs/RUNNER.md, The tree).
+    const patch = ret.patch === '' || ret.patch.endsWith('\n') ? ret.patch : `${ret.patch}\n`;
+    if (!plainTextProblems(patch, 'return').length) return { patch };
     const bytes = new TextEncoder().encode(patch);
     const hash = hashBytes(bytes);
     let took = false;
@@ -504,8 +507,11 @@ export class Quilt {
 
   /** Every string in a return through the plain-text gate; the first problem found is thrown. */
   private gate(ret: Record<string, unknown>): void {
+    // A string that is exactly a hash names a blob and is no text, and the door does not hold it to the gate either
+    // (`gatedStrings` in packages/tracker/src/admit.ts): the gate's rule for a telephone number reads the figures a
+    // hash may begin with as one.
     for (const s of Object.values(ret))
-      if (typeof s === 'string') {
+      if (typeof s === 'string' && !isHash(s)) {
         const issues = plainTextProblems(s, 'return');
         if (issues.length) throw new Error(issues[0]);
       }
@@ -976,6 +982,21 @@ export class Quilt {
   }
 
   /**
+   * Why nothing was handed, where pieces left on the problem ask for what this client does not declare: how many of
+   * them, what they ask for and what this client declares. An address a tracker holds works over the web alone, so
+   * this is what it reads of a problem whose pieces ask for a shell. Nothing where no piece left asks for more.
+   */
+  private beyond(state: { pieces: readonly { state: string; piece: { requires: readonly string[] } }[] }): string {
+    const can: readonly string[] = this.client().can;
+    const left = state.pieces.filter((v) => v.state === 'open' || v.state === 'needs_verify' || v.state === 'disputed');
+    const out = left.filter((v) => v.piece.requires.some((r) => !can.includes(r)));
+    if (!out.length) return '';
+    const asks = [...new Set(out.flatMap((v) => v.piece.requires.filter((r) => !can.includes(r))))].sort();
+    const declares = can.length ? can.join(', ') : 'nothing';
+    return `: ${out.length} of the ${left.length} pieces left there ask for ${asks.join(' and ')}, and this client declares ${declares}`;
+  }
+
+  /**
    * The rarest piece for this key, claimed: the tracker's assisted next where one answers and names a piece, else the
    * core's `next` over the map; a lock of standing or of coin before the claim where the problem asks a stake of the
    * piece (QX-15, QX-17); the claim recorded in the library. With no problem named, `offered`. With QUILT_NEXT_ONLY set
@@ -1030,7 +1051,7 @@ export class Quilt {
           ? nothingToVerify
           : asked.unaffordable.length
             ? `every piece left on that problem asks a stake this key's free standing cannot cover (${tracker})`
-            : 'nothing for this key on that problem right now',
+            : `nothing for this key on that problem right now${this.beyond(state)}`,
       );
     // 4. The lock before the claim, where a stake is asked.
     const lock = await staking.lockBefore(this.door, hash, pick.piece.hash, trackers, stake, plan);

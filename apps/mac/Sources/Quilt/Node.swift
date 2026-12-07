@@ -202,7 +202,7 @@ final class Node: ObservableObject {
     /// started is started again so it signs with the new key; a node this app attached to is told about.
     /// A new key on this Mac: `quilt init`, the twelve words kept for the popover to show once.
     func makeKey() async {
-        await runInit(["init"], failing: "no key could be made")
+        await runInit(["init", "--words"], failing: "no key could be made")
     }
 
     /// The key of an address on a tracker brought home: `quilt init --from <address>` fetches it once; the address is spent from then.
