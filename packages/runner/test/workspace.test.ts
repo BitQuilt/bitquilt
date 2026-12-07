@@ -46,14 +46,18 @@ describe('the tree', () => {
     expect(existsSync(t.dir)).toBe(false);
   });
 
-  it('applies a patch that lost its last newline, as a shell hands one over', async () => {
-    // `$(git diff)` drops the newline a diff ends on, and git calls the patch corrupt without it.
-    expect(FIX.endsWith('\n')).toBe(true);
-    const t = await tree(FIX.slice(0, -1));
-    expect(t.applied).toBe(true);
-    expect(readFileSync(join(t.dir, 'src/value.txt'), 'utf8')).toBe('fixed\n');
-    await t.close();
-  });
+  // On Linux or macOS alone, as the case above: a runner runs there (docs/RUNNER.md, Where it runs).
+  it.skipIf(process.platform === 'win32')(
+    'applies a patch that lost its last newline, as a shell hands one over',
+    async () => {
+      // `$(git diff)` drops the newline a diff ends on, and git calls the patch corrupt without it.
+      expect(FIX.endsWith('\n')).toBe(true);
+      const t = await tree(FIX.slice(0, -1));
+      expect(t.applied).toBe(true);
+      expect(readFileSync(join(t.dir, 'src/value.txt'), 'utf8')).toBe('fixed\n');
+      await t.close();
+    },
+  );
 
   it("lays the owner's check back over a patch that rewrote it", async () => {
     const t = await tree(CHEAT);
