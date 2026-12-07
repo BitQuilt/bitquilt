@@ -142,6 +142,8 @@ Each pass prints one line of JSON: the offers posted, the transfers sent and eac
 
 Each step is held to what the pay record and the books say, and the run stops at the first that does not hold. It ends by holding the books to Stripe: what moved at Stripe during the run is what the books say moved.
 
+On 6 December 2026 it passed twice against Stripe's sandbox, each run holding all fourteen checks: $18.00 taken at Checkout, of which Stripe kept 82 cents; $5.00 sent to the bound worker's account; $5.00 held for the root bound to no one; and $6.00 sent back to the poster. After both runs the books and Stripe's balance differed by what they differed by before the first.
+
 Two steps are a person's, on Stripe's own pages, and the rehearsal prints each address and waits. One is paying the Checkout Session, with Stripe's test card that skips the pending balance, since a transfer draws on the available balance. The other, once, is onboarding the worker's account with Stripe's test values. The world is kept between runs under `QUILT_REHEARSAL_HOME`, `~/.config/quilt-rehearsal` unless set: the tracker's store, the payer's database, the keys and how far the clock was turned. So the worker stays onboarded, and a second run is a second problem on the same record. `QUILT_REHEARSAL_WAIT` is the minutes it waits for each of a person's steps, 20 unless set.
 
 ```bash
