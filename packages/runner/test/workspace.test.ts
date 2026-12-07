@@ -1,9 +1,9 @@
 /**
  * The tree a check runs in (docs/RUNNER.md, The tree): a check file's path held inside the workspace; the part laid
- * over from the clean tree, the check's folder or the file at the root; a patch applied to a copy at base; the owner's
- * check laid back over a patch that rewrote it; a patch that does not apply, a patch that is not a string, and a patch
- * that puts a link on the check's path, none applied; a check file not at base said; a repository fetched once into
- * its cache; and each run's folder removed after it.
+ * over from the clean tree, the check's folder or the file at the root; a patch applied to a copy at base, one that
+ * lost its last newline among them; the owner's check laid back over a patch that rewrote it; a patch that does not
+ * apply, a patch that is not a string, and a patch that puts a link on the check's path, none applied; a check file
+ * not at base said; a repository fetched once into its cache; and each run's folder removed after it.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
@@ -44,6 +44,15 @@ describe('the tree', () => {
     expect(readFileSync(join(t.dir, 'src/value.txt'), 'utf8')).toBe('fixed\n');
     await t.close();
     expect(existsSync(t.dir)).toBe(false);
+  });
+
+  it('applies a patch that lost its last newline, as a shell hands one over', async () => {
+    // `$(git diff)` drops the newline a diff ends on, and git calls the patch corrupt without it.
+    expect(FIX.endsWith('\n')).toBe(true);
+    const t = await tree(FIX.slice(0, -1));
+    expect(t.applied).toBe(true);
+    expect(readFileSync(join(t.dir, 'src/value.txt'), 'utf8')).toBe('fixed\n');
+    await t.close();
   });
 
   it("lays the owner's check back over a patch that rewrote it", async () => {

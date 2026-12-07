@@ -346,7 +346,8 @@ export function createPage(options: PageOptions): {
         return json(res, 200, await runTool(forHost, name, b.input ?? {}));
       }
       if (path === '/api/next' && method === 'GET') {
-        return json(res, 200, handedJson(await person.next(u.searchParams.get('problem') ?? '')));
+        const handed = await person.next(u.searchParams.get('problem') ?? '');
+        return json(res, 200, handedJson(handed, undefined, await person.problemPay(handed.hash)));
       }
       if (path === '/api/seed' && method === 'POST') {
         const b = (await body(req)) as { problem: Hash; on: boolean };

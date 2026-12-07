@@ -48,6 +48,12 @@ export const PASSAGE_MAX = 2000;
 export const FETCH_MS = 15_000;
 /** How long the client waits before it asks once more of a site that answered with a check of the browser. */
 export const CHECK_PAUSE_MS = 2000;
+/**
+ * Why a page is left out where it is a PDF: a read is text drawn from a page (QX-19 section 2), and this client draws
+ * none from a PDF, so a field rests on the document where an address serves its words as a page of text.
+ */
+export const PDF =
+  'the page is a PDF, which a trace does not read; an address that serves the same words as text can be rested on';
 /** Why a page is left out where its site answered with a check of the browser in the page's place. */
 export const CHECKED = 'the site answered with a check of the browser, not the page';
 /**
@@ -178,9 +184,11 @@ async function readOnce(url: string, now: string): Promise<{ read: ReadKept } | 
     const contentType = r.headers.get('content-type') ?? 'text/plain';
     const why = !r.ok
       ? `the page answered ${r.status}`
-      : !/^(text\/|application\/(xhtml\+xml|xml|json))/i.test(contentType)
-        ? 'the page is not text'
-        : null;
+      : /^application\/pdf\b/i.test(contentType)
+        ? PDF
+        : !/^(text\/|application\/(xhtml\+xml|xml|json))/i.test(contentType)
+          ? 'the page is not text'
+          : null;
     if (why) {
       await r.body?.cancel().catch(() => {});
       return { why };

@@ -2,9 +2,13 @@
 /**
  * quilt: the thing a person opens, and the MCP server their AI connects to.
  *
- *   quilt init [--phrase "twelve words"] [--secret <hex>] [--from <address>]
- *                                                         make or import the key (the phrase is shown once); --from
- *                                                         brings a hosted address's key home
+ *   quilt init [--phrase "twelve words"] [--secret <hex>] [--from <address>] [--words]
+ *                                                         make or import the key; --from brings a hosted address's key
+ *                                                         home. The twelve words are shown once at a terminal; with no
+ *                                                         terminal they are kept beside the key, unshown, unless
+ *                                                         --words asks for them
+ *   quilt words                                           the twelve words kept at the key's making, shown once, at a
+ *                                                         terminal alone
  *   quilt me                                              the address, name, model, trackers, queue, and the standing a
  *                                                         tracker computes (what is locked, what is free)
  *   quilt mcp                                             the MCP server over stdio, with the page on localhost (what a
@@ -22,6 +26,8 @@
  *   quilt return <problem> <piece> '<json>' ['<rests json>']
  *                                                         the rests (QX-19): [{ field, url, passage }], what each field
  *                                                         rests on; the page is fetched and the trace posted
+ *   quilt return <problem> <piece> --patch <file>         the return of a code piece, { patch }, read from a file as
+ *                                                         git wrote it
  *   quilt decline <problem> <piece> <reason>
  *   quilt seed <problem> on|off                           keep a problem: a seed event on its log, and the problem in
  *                                                         the standing list
@@ -94,6 +100,8 @@
  *                                                         one piece an hour while nobody is here, through Claude Code
  *                                                         or Codex on the person's own plan (away.ts): a turn, the cap,
  *                                                         the schedule, where it stands
+ *   quilt help                                            the commands, one a line (USAGE); --help and -h print it
+ *                                                         too, after any command
  *
  * Started by a chat client (no TTY on stdin) with no command, it runs `mcp`. Logs go to stderr; stdout is the protocol.
  */
@@ -103,7 +111,7 @@ import type { DeclineReason, PieceDef } from '@bitquilt/core';
 import { NEEDS_AGENT, RUN_TIMEOUT_MS, agentSentence, findAgent, searchDirs } from './agents.js';
 import { awayCli } from './away.js';
 import { type SentenceAsk, handedJson, sentenceAsk } from './render.js';
-import { type Config, createKey, ensureHome, loadConfig, loadKey, quiltHome, saveConfig } from './config.js';
+import { type Config, createKey, ensureHome, loadConfig, loadKey, quiltHome, saveConfig, takeWords } from './config.js';
 import { entryHere, installHere } from './install.js';
 import type { Side } from './listings.js';
 import type { RestAsked } from './trace.js';
@@ -137,7 +145,63 @@ function make(hostName?: string): Quilt {
   return new Quilt(config, loadKey(home), new Resolver(config, home), hostName);
 }
 
+/**
+ * The commands, one a line, as `quilt help` prints them. A program that drives quilt from a shell asks for help before
+ * anything else, and a command line that answered `--help` by running a command posted an event to a problem named
+ * `--help`.
+ */
+const USAGE = `quilt, a client of BitQuilt. Each command and what it takes:
+
+  quilt init [--phrase "twelve words"] [--secret <hex>] [--from <address>] [--words]   make or import the key
+  quilt words                                         the twelve words kept at the key's making, once, at a terminal
+  quilt me                                            the address, the model, the trackers and the standing
+  quilt mcp                                           the MCP server over stdio, as a chat client starts it
+  quilt serve [--port 3978]                           the page on localhost, and the node
+  quilt open <link>                                   a problem: what it asks and where it stands
+  quilt search <words>                                the problems that hold every word
+  quilt read <link>                                   what was accepted on a problem, and its answers by key
+  quilt next [problem] [--json]                       a piece handed over and claimed; --json for a program
+  quilt return <problem> <piece> '<json>' ['<rests json>']   an answer handed back, with what it rests on
+  quilt return <problem> <piece> --patch <file>       a code piece's patch handed back, read from a file
+  quilt decline <problem> <piece> <reason>            a piece handed back unanswered
+  quilt seed <problem> on|off                         keep a problem
+  quilt publish <pattern.json>                        publish a pattern
+  quilt name <name>                                   a name for this key
+  quilt flush                                         send the events that wait in the queue
+  quilt keep                                          the keeper's loop once
+  quilt stake <problem> <min> [<family> ...]          the owner's stake rule
+  quilt gold commit|reveal|due ...                    the owner's gold
+  quilt tests commit|reveal|due ...                   the owner's hidden tests
+  quilt sharpen [<problem>]                           the owner's sharpening of a brief
+  quilt freeze <problem> [off]                        the owner's freeze of a brief
+  quilt propose <problem> <name> <piece.json> <why>   a piece proposed beside a problem
+  quilt proposals <problem> [--json]                  the pieces proposed beside a problem
+  quilt take [<problem> [<name> ...]]                 the owner's take of proposed pieces
+  quilt fork <problem> [<name> ...]                   a fork of a problem
+  quilt room <problem> [--since <n>] [--before <n>] [--limit <n>] [--json]   a problem's room
+  quilt say <problem> <text> [--piece <name>] [--to <n>]   one line said in a problem's room
+  quilt pay <problem> <amount> <per_square>           coin escrowed to a problem
+  quilt balance                                       this key's coin
+  quilt transfer <to> <amount>                        coin moved to an address
+  quilt redeem <amount> [to]                          coin taken off the ledger for the chain
+  quilt payee [<email>]                               this key bound to a person at the payer, to be paid
+  quilt challenge <problem> <piece> <stake> <ground>  a challenge of an acceptance
+  quilt verdict <problem> <piece> <challenge> <challenger|author> ['<json>']   a judge's verdict
+  quilt rank <problem> <piece> <digest> [<digest>...] a judge's ranking of candidates
+  quilt hide <id or hash> <why> [--lift]              a maintainer's takedown, or its lift
+  quilt install claude [--anyway]                     the connector written into Claude Desktop's config
+  quilt away [--cap N] [--install|--uninstall|--status|--summary] [--json]   a piece an hour while nobody is here
+  quilt help                                          this list
+
+QUILT_HOME names the folder the key is kept in, QUILT_TRACKERS the trackers asked, and QUILT_MODEL the model declared.
+With no command, at a terminal it prints me, and started by a chat client it runs mcp.`;
+
 async function main(): Promise<void> {
+  // Help before any command, so `quilt return --help` runs nothing.
+  if (command === 'help' || args.includes('--help') || args.includes('-h')) {
+    console.log(USAGE);
+    return;
+  }
   switch (command) {
     case 'init': {
       // Two programs read the lines this prints by position, and test/init.test.ts holds them. deploy/house.sh keeps
@@ -156,15 +220,39 @@ async function main(): Promise<void> {
         if (typeof j.secret !== 'string') throw new Error('the address answered without a key');
         secret = j.secret;
       }
+      // The twelve words go to a terminal, or to a program that asks for them with --words, as Node.swift does to show
+      // them itself. With neither, as under an agent's shell or a pipe, they are kept beside the key for `quilt words`
+      // or the page to show once (config.ts, `takeWords`), so no transcript or log holds the key; and the line that
+      // says so starts with no "Phrase", so nothing reads the line after it as the words.
+      const show = process.stdout.isTTY === true || args.includes('--words');
       const { identity, phrase: shown } = createKey(home, {
         ...(phrase ? { phrase } : {}),
         ...(secret ? { secretHex: secret } : {}),
+        keepWords: !show,
       });
       saveConfig(config, home);
       console.log(`Address: ${identity.address}`);
-      if (shown) console.log(`Phrase (shown once; it is the key, write it down and keep it to yourself):\n  ${shown}`);
+      if (shown && show)
+        console.log(`Phrase (shown once; it is the key, write it down and keep it to yourself):\n  ${shown}`);
+      else if (shown)
+        console.log(
+          'The twelve words are kept beside the key, unshown: `quilt words` at a terminal shows them once, and so does the page.',
+        );
       if (from) console.log('The key came home from the address; that address is spent now.');
       console.log(`Kept at ${home}`);
+      return;
+    }
+    case 'words': {
+      // The twelve words kept at the key's making, shown once and removed (config.ts, `takeWords`), at a terminal
+      // alone, so that a pipe, a transcript or a log does not come to hold the key.
+      if (process.stdout.isTTY !== true)
+        throw new Error('the twelve words are shown at a terminal, or at the page, and not into a pipe or a log');
+      const words = takeWords(home);
+      console.log(
+        words
+          ? `Phrase (shown once; it is the key, write it down and keep it to yourself):\n  ${words}`
+          : 'No words wait here: they were shown already, or the key came from a phrase or a secret.',
+      );
       return;
     }
     case 'me': {
@@ -340,7 +428,9 @@ async function main(): Promise<void> {
       // --json: the piece as one object a program reads (render.ts, handedJson), the seams in it as quilt_next says
       // them.
       if (args.includes('--json')) {
-        console.log(JSON.stringify(handedJson(await make().next(problem)), null, 2));
+        const quilt = make();
+        const handed = await quilt.next(problem);
+        console.log(JSON.stringify(handedJson(handed, undefined, await quilt.problemPay(handed.hash)), null, 2));
         return;
       }
       // QX-19: quilt_next's text carries the seams of a piece whose two readings differ, so a person here sees them
@@ -438,11 +528,16 @@ async function main(): Promise<void> {
     case 'return': {
       // QX-19: a fourth argument, the rests as JSON, is what each field rests on; the page is fetched and the trace
       // posted after the reveal.
-      const rests = args[4] ? (JSON.parse(args[4]) as RestAsked[]) : [];
+      // --patch <file>: a code piece's return, { patch }, read from the file as git wrote it, so that no shell quotes a
+      // diff or drops its last newline on the way.
+      const patchFile = flag('--patch');
+      const rests = !patchFile && args[4] ? (JSON.parse(args[4]) as RestAsked[]) : [];
       const r = await make().return(
         args[1] as `sha256:${string}`,
         args[2] as `sha256:${string}`,
-        JSON.parse(args[3] ?? '{}') as Record<string, unknown>,
+        patchFile
+          ? { patch: readFileSync(patchFile, 'utf8') }
+          : (JSON.parse(args[3] ?? '{}') as Record<string, unknown>),
         Array.isArray(rests) ? rests : [],
       );
       console.log(JSON.stringify(r, null, 2));
@@ -547,7 +642,7 @@ async function main(): Promise<void> {
       return;
     }
     default:
-      log(`unknown command ${command}`);
+      log(`unknown command ${command}; \`quilt help\` lists the commands`);
       process.exit(2);
   }
 }

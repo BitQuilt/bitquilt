@@ -403,6 +403,22 @@ export function piecePayText(pay: ProblemPay | null, verifier: string): string {
 }
 
 /**
+ * What a piece's square pays, for a program (QX-27 section 3): the offer `piecePayText` speaks of, in whole cents, with
+ * what is left of its budget and the sentence itself, or null where the square pays nothing: no pay kept, no `check`
+ * piece, or no offer with budget left for another square.
+ */
+export function piecePay(
+  pay: ProblemPay | null,
+  verifier: string,
+): { per_square: number; bar: number; budget: number; left: number; until: string; says: string } | null {
+  if (!pay || verifier !== 'check') return null;
+  const o = pay.offers.find((x) => leftOf(x) >= x.per_square);
+  if (!o) return null;
+  const { per_square, bar, budget, until } = o;
+  return { per_square, bar, budget, left: leftOf(o), until, says: piecePayText(pay, verifier) };
+}
+
+/**
  * The piece said as text: its kind and how strongly that kind earns a square, the brief as the author's quoted words,
  * the schema, what it requires, the lease, the stake where one is asked, and what its square pays where the problem
  * pays.
@@ -1041,8 +1057,9 @@ export function foundText(found: FoundCounts | null | undefined): string {
 /**
  * A piece handed over, as JSON for a program that works it (`quilt next --json`, the page's `/api/next`): the problem
  * and the piece, its state, its kind and how strongly that kind earns a square, the brief, the schema, the fields that
- * agree, what it requires, the lease, where the claim went and what was locked, and the seams of a piece whose two
- * readings differ, each a line with every side's passage quoted and its signer named, as quilt_next says them.
+ * agree, what it requires, the lease, where the claim went and what was locked, the workspace and the check of a
+ * `check` or `score` piece, what its square pays where the problem pays, and the seams of a piece whose two readings
+ * differ, each a line with every side's passage quoted and its signer named, as quilt_next says them.
  */
 export function handedJson(
   h: {
@@ -1055,6 +1072,7 @@ export function handedJson(
     seams: readonly Seam[];
   },
   name: (key: string) => string = (k) => k,
+  pay: ProblemPay | null = null,
 ) {
   const p = h.pick;
   return {
@@ -1070,9 +1088,12 @@ export function handedJson(
     agree: p.agree,
     requires: p.requires,
     lease_h: p.lease_h,
+    workspace: p.piece.workspace ?? null,
+    check: p.piece.check ?? null,
     posted: h.posted,
     stake: h.stake,
     lock: h.lock,
+    pay: piecePay(pay, p.piece.verifier),
     seams: seamsText(h.seams, name),
   };
 }
