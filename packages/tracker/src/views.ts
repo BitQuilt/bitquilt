@@ -23,6 +23,7 @@ import {
   IDENTITY_LOG,
   INHERIT,
   answersIn,
+  blindReadings,
   JUDGE_SEED,
   MAJORITY,
   PANEL,
@@ -33,6 +34,7 @@ import {
   type ProblemLayer,
   RECORD,
   ROOM,
+  SEALED,
   SAY_TEXT_MAX,
   STAKE,
   TRACE,
@@ -121,6 +123,7 @@ export function wellKnown({ options, url, limits, stampNeeded, coinHome, coin, n
     inherit: { extension: INHERIT },
     answers: { extension: ANSWERS },
     room: { extension: ROOM, text_max: SAY_TEXT_MAX, per_hour: SAY_PER_HOUR },
+    sealed: { extension: SEALED },
     coin: options.coin ? { extension: COIN, ...options.coin, home: coinHome() } : null,
     pay: options.pay ? { extension: PAY, ...options.pay } : null,
     // The paths a client reads: the listed rows of the door's table, in the order `handle` tries them, and the coin's
@@ -305,6 +308,8 @@ export function state({ store, now, hidden, tracesOf }: Reads, hash: Hash, layer
     pieces: s.pieces.map((v) => {
       const l = pl.byHash.get(v.piece.hash)!;
       const t = traced.get(v.piece.hash)!;
+      // QX-28 section 4: the readings made blind, over the record with nothing struck.
+      const blind = blindReadings(pl.core.byHash.get(v.piece.hash) ?? v);
       return {
         name: v.piece.name,
         hash: v.piece.hash,
@@ -325,6 +330,8 @@ export function state({ store, now, hidden, tracesOf }: Reads, hash: Hash, layer
         dependents: v.dependents,
         reveals: v.reveals.length,
         claims: v.claims.length,
+        // QX-28 section 4: the commits on the piece neither revealed nor abandoned, the readings sealed now.
+        sealed: v.commits.filter((c) => !c.revealed && c.abandonAt > at).length,
         stake: l.stake,
         gold: l.gold,
         verified: l.verified,
@@ -334,8 +341,9 @@ export function state({ store, now, hidden, tracesOf }: Reads, hash: Hash, layer
         traced: t.traced,
         seams: t.seams,
         aside: l.aside,
-        // READING.md section 3: every reading of the piece, each with how it counts and why.
-        readings: l.readings,
+        // READING.md section 3: every reading of the piece, each with how it counts and why, and whether it was made
+        // blind (QX-28 section 4).
+        readings: l.readings.map((r) => ({ ...r, blind: blind.has(r.id) })),
         record: t.record,
         // QX-23 section 2: where the state is `inherited`, the problem where the square stands and its state there.
         inherited: l.inherited,
