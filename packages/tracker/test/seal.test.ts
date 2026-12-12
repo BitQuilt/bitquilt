@@ -5,15 +5,17 @@ import { addr, boot, envelope, key } from './helpers.js';
 /**
  * Sealed readings at the tracker (docs/ext/QX-28.md sections 3 to 5). A reading sealed on a record piece, its commit in
  * and its reveal held: assisted next hands that piece to another root before any open piece, and the offer names it
- * first, while the holder is handed another; once the readings it wants are committed, the core's order hands an open
- * piece again. The state counts the commits sealed and says each reading blind where its commit was received before
- * any other root's reveal on the piece: both readings of the sealed pair, and on a piece revealed at once, the first
- * and not the second.
+ * first, while the holder is handed another; a root that has claimed it is a partner on its way, so a third is handed
+ * an open piece; once the readings it wants are committed, the core's order hands an open piece again; and a record
+ * piece whose readings are all on their way is handed to nobody else, even where nothing else is left. The state
+ * counts the commits sealed and says each reading blind where its commit was received before any other root's reveal
+ * on the piece: both readings of the sealed pair, and on a piece revealed at once, the first and not the second.
  */
 const owner = key(9),
   A = key(1),
   B = key(2),
-  C = key(3);
+  C = key(3),
+  D = key(4);
 const by = (model: string) => ({ model, client: 'test/0', can: ['web' as const] });
 const schema = {
   type: 'object' as const,
@@ -83,6 +85,15 @@ describe('sealed readings at the tracker (QX-28)', () => {
     expect(forA).not.toBe(slice1);
   });
 
+  it('counts a root that has claimed the piece as its partner on the way, and hands a third an open piece', async () => {
+    pastHolds();
+    await accepted(`/p/${P}/events`, ev(D, 'claim', { by: by('openai/gpt-5') }, P, slice1));
+    pastHolds();
+    const forC = await nextFor(C);
+    expect(forC).not.toBe(null);
+    expect(forC).not.toBe(slice1);
+  });
+
   it('hands pieces in the core order again once the readings the piece wants are committed', async () => {
     pastHolds();
     openB = await seal(B, slice1, 0);
@@ -100,6 +111,23 @@ describe('sealed readings at the tracker (QX-28)', () => {
       [addr(A), true],
       [addr(B), true],
     ]);
+  });
+
+  it('hands a record piece whose readings are all on their way to nobody else, even where nothing else is left', async () => {
+    const env1 = envelope(owner, 'sealed-alone', {
+      only: { verifier: 'record:2', requires: ['web' as const], brief: 'The one slice', schema },
+    });
+    const Q = problemHash(env1);
+    expect((await post('/p', { envelope: env1 })).status).toBe(201);
+    const only = (await get<{ pieces: PieceState[] }>(`/p/${Q}/state`)).pieces[0]!.hash;
+    const ret = { events: 0 };
+    const nonce = newNonce();
+    await accepted(`/p/${Q}/events`, ev(A, 'claim', { by: by('anthropic/claude') }, Q, only));
+    await accepted(`/p/${Q}/events`, ev(A, 'commit', { h: commitHash(ret, nonce) }, Q, only));
+    await accepted(`/p/${Q}/events`, ev(B, 'claim', { by: by('openai/gpt-5') }, Q, only));
+    pastHolds();
+    const forC = await get<{ piece: Hash | null }>(`/p/${Q}/next?key=${addr(C)}&can=web&model=anthropic%2Fclaude`);
+    expect(forC.piece).toBe(null);
   });
 
   it('says the second reading of a piece revealed at once is not blind, and the first is', async () => {
