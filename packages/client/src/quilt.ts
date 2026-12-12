@@ -19,6 +19,8 @@ import {
   type State,
   type Unsigned,
   DECLINE_REASONS,
+  SEAL_DUE,
+  type SealStanding,
   commitHash,
   eventId,
   expandPieces,
@@ -29,8 +31,12 @@ import {
   next,
   plainTextProblems,
   problemHash,
+  readersOf,
+  readingsWanted,
   renderInputs,
+  returnProblems,
   sayBodyProblems,
+  sealStanding,
   signEvent,
   vendorOf,
   withSlash,
@@ -269,6 +275,28 @@ export interface Standing {
  * A piece handed to this key by `next`: the pick, where the claim went, the owner by name, and what was locked before
  * the claim.
  */
+/**
+ * A sealed return as `seal` answers it (QX-28 section 1): where the commit went, the readings the piece wants, the
+ * roots reading it now with this one, and when this key's claim on it lapses, the latest a reading is held.
+ */
+export interface Sealing {
+  commit: Posted;
+  wanted: number;
+  readers: number;
+  until: string | null;
+}
+
+/**
+ * What `revealSealed` did with each sealed reading this home holds (QX-28 section 2): `opened`, revealed now, and why;
+ * `waiting`, held still, with the roots reading the piece and the readings it wants; `gone`, let go, revealed already,
+ * its commit abandoned, or its reveal refused, with the tracker's reason.
+ */
+export interface SealReport {
+  opened: { problem: Hash; piece: Hash; name: string; standing: string; posted: Posted }[];
+  waiting: { problem: Hash; piece: Hash; name: string; standing: string; readers: number; wanted: number | null }[];
+  gone: { problem: Hash; piece: Hash; name: string; standing: string; why?: string }[];
+}
+
 export interface Handed {
   hash: Hash;
   pick: Pick;
@@ -1006,6 +1034,8 @@ export class Quilt {
   async next(input: string): Promise<Handed> {
     if (!input.trim()) return this.offered();
     const id = this.needKey();
+    // QX-28 section 2: a sealed reading that is due goes out before another piece is taken.
+    await this.revealDueQuietly();
     const { hash, state, tracker, layer, superseded } = await this.open(input);
     if (superseded) throw new Error(`that problem was replaced by its owner; the work is on ${superseded}`);
     const trackers = this.trackersFor(hash);
@@ -1367,6 +1397,8 @@ export class Quilt {
     rests: RestAsked[] = [],
   ): Promise<{ commit: Posted; reveal: Posted; waits: string; trace: TraceOutcome | null }> {
     const key = this.needKey().address;
+    // QX-28 section 2: a sealed reading that is due goes out before another is handed back.
+    await this.revealDueQuietly();
     const trackers = this.trackersFor(problem);
     const ret = await this.patchByHash(given, this.library.pieces[piece]?.verifier, trackers);
     this.gate(ret);
@@ -1435,6 +1467,148 @@ export class Quilt {
       // The tracker did not answer in time; the kind's words stand.
     }
     return waitsText(verifier);
+  }
+
+  /**
+   * A sealed return (QX-28 section 1): the commit posted and the reveal kept in this home, the return, its nonce and
+   * the model that made it, until `revealSealed` finds it due. Only on a piece its kind reads more than once, `agree`
+   * or `record:n`, and with no rests, since a trace follows the reveal it names (QX-19). The return is held to the
+   * piece's schema and the gate before the commit is signed, since a commit binds it.
+   */
+  async seal(problem: Hash, piece: Hash, given: Record<string, unknown>): Promise<Sealing> {
+    const key = this.needKey().address;
+    await this.revealDueQuietly();
+    const trackers = this.trackersFor(problem);
+    const { state } = await this.open(problem, false);
+    const v = state.byHash.get(piece);
+    if (!v) throw new Error('no such piece on that problem');
+    const wanted = readingsWanted(v.piece.verifier);
+    if (wanted === null)
+      throw new Error(
+        `a sealed return is for a piece read more than once, agree or record:n, and this one is ${v.piece.verifier}`,
+      );
+    const faults = v.piece.schema ? returnProblems(v.piece.schema, given) : [];
+    if (faults.length) throw new Error(`the return does not fit the piece's schema: ${faults.join('; ')}`);
+    this.gate(given);
+    const nonce = newNonce();
+    const { event, posted } = await this.postSigned(
+      { quilt: 1, type: 'commit', problem, piece, key, ts: this.stamp(), body: { h: commitHash(given, nonce) } },
+      problem,
+      trackers,
+      'commit',
+    );
+    const held = (this.library.sealed ??= {});
+    (held[problem] ??= {})[piece] = {
+      name: v.piece.name,
+      return: given,
+      nonce,
+      by: this.by(),
+      commit: eventId(event),
+      at: event.ts,
+    };
+    this.library.pieces[piece] = {
+      problem,
+      name: v.piece.name,
+      when: event.ts,
+      what: 'sealed',
+      verifier: v.piece.verifier,
+    };
+    this.save();
+    // Who reads the piece now, this key's root counted once with the commit just posted, and when its claim lapses.
+    const at = this.stamp();
+    const before = readersOf(v, at);
+    const claims = v.claims.filter((c) => c.key === key).map((c) => c.until);
+    return {
+      commit: posted,
+      wanted,
+      readers: before.size + (before.has(state.rootOf(key, at)) ? 0 : 1),
+      until: claims.length ? claims.reduce((a, b) => (a > b ? a : b)) : null,
+    };
+  }
+
+  /**
+   * The sealed readings this home holds (QX-28 section 2), each read against its problem as the trackers hold it: one
+   * due is revealed, the readings its piece wants committed, another root's reading public before its commit, or this
+   * key's claim on the piece about to lapse; one already revealed, or whose commit was abandoned, is let go; the rest
+   * wait. With `all`, every reading whose commit is received is revealed now.
+   */
+  async revealSealed(options: { all?: boolean } = {}): Promise<SealReport> {
+    const key = this.needKey().address;
+    const report: SealReport = { opened: [], waiting: [], gone: [] };
+    const held = this.library.sealed ?? {};
+    for (const problem of Object.keys(held) as Hash[]) {
+      const pieces = held[problem]!;
+      let state: State | null = null;
+      try {
+        state = (await this.open(problem, false)).state;
+      } catch {
+        // No tracker answered for the problem: what it holds waits.
+      }
+      for (const piece of Object.keys(pieces) as Hash[]) {
+        const h = pieces[piece]!;
+        const v = state?.byHash.get(piece);
+        const at = this.stamp();
+        // `asked`: not due, and revealed now because `all` asks it.
+        let standing: SealStanding | 'asked' = v ? sealStanding(v, h.commit, key, at) : 'waits';
+        const received = v?.commits.some((c) => c.id === h.commit) ?? false;
+        if (options.all && standing === 'waits' && received) standing = 'asked';
+        const line = { problem, piece, name: h.name, standing };
+        if (standing === 'opened' || standing === 'abandoned') {
+          report.gone.push(line);
+          delete pieces[piece];
+          continue;
+        }
+        if (standing !== 'asked' && !SEAL_DUE.has(standing)) {
+          report.waiting.push({
+            ...line,
+            readers: v ? readersOf(v, at).size : 0,
+            wanted: v ? readingsWanted(v.piece.verifier) : null,
+          });
+          continue;
+        }
+        try {
+          const { event, posted } = await this.postSigned(
+            {
+              quilt: 1,
+              type: 'reveal',
+              problem,
+              piece,
+              key,
+              ts: this.stamp(),
+              body: { return: h.return, nonce: h.nonce, by: h.by },
+            },
+            problem,
+            this.trackersFor(problem),
+            'reveal',
+          );
+          report.opened.push({ ...line, posted });
+          const known = this.library.pieces[piece];
+          this.library.pieces[piece] = {
+            problem,
+            name: h.name,
+            when: event.ts,
+            what: 'returned',
+            ...(known?.verifier ? { verifier: known.verifier } : {}),
+          };
+        } catch (e) {
+          report.gone.push({ ...line, why: e instanceof Error ? e.message : String(e) });
+        }
+        delete pieces[piece];
+      }
+      if (Object.keys(pieces).length === 0) delete held[problem];
+    }
+    this.save();
+    return report;
+  }
+
+  /** The sealed readings that are due, revealed before another act; a failure here holds up nothing. */
+  private async revealDueQuietly(): Promise<void> {
+    if (!Object.keys(this.library.sealed ?? {}).length) return;
+    try {
+      await this.revealSealed();
+    } catch {
+      // A tracker that does not answer now is asked again at the next act.
+    }
   }
 
   /**

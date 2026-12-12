@@ -194,7 +194,7 @@ export interface Lib {
   >;
   pieces: Record<
     string,
-    { problem: string; name: string; when: string; what: 'claimed' | 'returned'; verifier?: string }
+    { problem: string; name: string; when: string; what: 'claimed' | 'sealed' | 'returned'; verifier?: string }
   >;
   seeding: Record<string, string>;
   gold: Record<string, { committed: number; revealed: number }>;

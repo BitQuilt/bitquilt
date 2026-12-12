@@ -7,7 +7,7 @@
  */
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Hash } from '@bitquilt/core';
+import type { By, Hash } from '@bitquilt/core';
 import type { Held } from './chains.js';
 
 /**
@@ -42,7 +42,7 @@ export interface Library {
   >;
   pieces: Record<
     string,
-    { problem: Hash; name: string; when: string; what: 'claimed' | 'returned'; verifier?: string }
+    { problem: Hash; name: string; when: string; what: 'claimed' | 'sealed' | 'returned'; verifier?: string }
   >;
   /** The standing list (QX-4): the problems this key seeds, by the time it said so. */
   seeding: Record<string, string>;
@@ -61,6 +61,14 @@ export interface Library {
   hiddenTests?: Record<
     string,
     Record<string, { name: string; file: string; text: string; test: Hash; nonce: string; revealed?: string }>
+  >;
+  /**
+   * Sealed readings (QX-28), by problem then piece: the return, its nonce and the model that made it, held in the home
+   * until the reveal is due, with the id of the commit it opens and when that commit was signed.
+   */
+  sealed?: Record<
+    string,
+    Record<string, { name: string; return: Record<string, unknown>; nonce: string; by: By; commit: Hash; at: string }>
   >;
   /**
    * The AI that connected through the connector: its host's name, the first time and the latest. Its presence is what

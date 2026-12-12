@@ -28,6 +28,12 @@
  *                                                         rests on; the page is fetched and the trace posted
  *   quilt return <problem> <piece> --patch <file>         the return of a code piece, { patch }, read from a file as
  *                                                         git wrote it; a piece is named by its hash or its name
+ *   quilt return <problem> <piece> '<json>' --seal        a sealed return (QX-28): the commit posted and the answer
+ *                                                         kept in this home until the readings the piece wants are
+ *                                                         committed or the claim on it is about to lapse
+ *   quilt reveal [--all] [--wait <minutes>]               the sealed answers this home holds, each revealed once due;
+ *                                                         --all reveals every one now, --wait asks again each half
+ *                                                         minute until none is held or the minutes pass
  *   quilt decline <problem> <piece> <reason>
  *   quilt seed <problem> on|off                           keep a problem: a seed event on its log, and the problem in
  *                                                         the standing list
@@ -174,6 +180,8 @@ const USAGE = `quilt, a client of BitQuilt. Each command and what it takes:
   quilt next [problem] [--json]                       a piece handed over and claimed; --json for a program
   quilt return <problem> <piece> '<json>' ['<rests json>']   an answer handed back, with what it rests on
   quilt return <problem> <piece> --patch <file>       a code piece's patch handed back, read from a file
+  quilt return <problem> <piece> '<json>' --seal      an answer committed now and revealed once its partner commits
+  quilt reveal [--all] [--wait <minutes>]             the sealed answers this home holds, revealed once due
   quilt decline <problem> <piece> <reason>            a piece handed back unanswered
   quilt seed <problem> on|off                         keep a problem
   quilt publish <pattern.json>                        publish a pattern
@@ -542,18 +550,45 @@ async function main(): Promise<void> {
       // posted after the reveal.
       // --patch <file>: a code piece's return, { patch }, read from the file as git wrote it, so that no shell quotes a
       // diff or drops its last newline on the way.
+      // --seal (QX-28 section 1): the commit posted and the answer kept in this home until `quilt reveal` finds it due.
       const patchFile = flag('--patch');
-      const rests = !patchFile && args[4] ? (JSON.parse(args[4]) as RestAsked[]) : [];
+      const words = wordsOf(args, ['--patch']);
+      const rests = !patchFile && words[4] ? (JSON.parse(words[4]) as RestAsked[]) : [];
       const quilt = make();
+      const problem = words[1] as Hash;
+      const piece = await pieceOf(quilt, problem, words[2] ?? '');
+      if (args.includes('--seal')) {
+        if (patchFile || rests.length) throw new Error('a sealed return takes no patch and no rests');
+        const given = JSON.parse(words[3] ?? '{}') as Record<string, unknown>;
+        console.log(JSON.stringify(await quilt.seal(problem, piece, given), null, 2));
+        return;
+      }
       const r = await quilt.return(
-        args[1] as Hash,
-        await pieceOf(quilt, args[1] as Hash, args[2] ?? ''),
+        problem,
+        piece,
         patchFile
           ? { patch: readFileSync(patchFile, 'utf8') }
-          : (JSON.parse(args[3] ?? '{}') as Record<string, unknown>),
+          : (JSON.parse(words[3] ?? '{}') as Record<string, unknown>),
         Array.isArray(rests) ? rests : [],
       );
       console.log(JSON.stringify(r, null, 2));
+      return;
+    }
+    case 'reveal': {
+      // QX-28 section 2: each sealed answer this home holds, revealed once it is due; --all reveals every one whose
+      // commit is received; --wait asks again each half minute until none is held or the minutes pass.
+      const quilt = make();
+      const until = Date.now() + Number(flag('--wait') ?? 0) * 60_000;
+      let report = await quilt.revealSealed({ all: args.includes('--all') });
+      const opened = [...report.opened];
+      const gone = [...report.gone];
+      while (report.waiting.length && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 30_000));
+        report = await quilt.revealSealed();
+        opened.push(...report.opened);
+        gone.push(...report.gone);
+      }
+      console.log(JSON.stringify({ opened, waiting: report.waiting, gone }, null, 2));
       return;
     }
     case 'decline': {
