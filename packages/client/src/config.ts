@@ -79,11 +79,18 @@ export function loadConfig(home = quiltHome()): Config {
       .map((c) => c.trim())
       .filter((c): c is Capability => (CAPABILITIES as readonly string[]).includes(c));
   }
-  // A run while away (away.ts, QUILT_AWAY): nobody is at the keyboard, so the claims leave out the person capability
-  // and a piece that wants one is not offered. They leave out the shell too: the run is offered Quilt's tools alone,
-  // and a run nobody watches never runs a stranger's code, so a check or score piece is not offered (docs/RUNNER.md).
-  if (process.env.QUILT_AWAY) config.can = config.can.filter((c) => c !== 'person' && c !== 'shell');
+  if (process.env.QUILT_AWAY) config.can = whileAway(config.can);
   return config;
+}
+
+/**
+ * What a run while away can do (away.ts, QUILT_AWAY). Nobody is at the keyboard, so its claims leave out the person
+ * capability and a piece that wants one is not offered. They leave out the shell too: the run is offered Quilt's tools
+ * alone, and a run nobody watches never runs a stranger's code, so a check or score piece is not offered
+ * (docs/RUNNER.md). The hourly turn asks the trackers with the same (`Quilt.awayAs`).
+ */
+export function whileAway(can: readonly Capability[]): Capability[] {
+  return can.filter((c) => c !== 'person' && c !== 'shell');
 }
 
 export function saveConfig(config: Config, home = quiltHome()): void {
