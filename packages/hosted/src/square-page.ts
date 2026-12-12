@@ -72,6 +72,8 @@ export interface SquareView {
   brief: string;
   state: string;
   kind: string;
+  /** The piece's verifier as the owner wrote it, which says whether readings or runs made its square. */
+  verifier: string;
   agreed: { field: string; value: unknown }[] | null;
   vendors: string[];
   traced: 'both' | 'one' | 'none' | null;
@@ -203,6 +205,7 @@ export async function squareView(
     brief: v.piece.brief,
     state: st,
     kind: kindWords(v.piece.verifier).says,
+    verifier: v.piece.verifier,
     agreed: accepting
       ? (v.piece.agree ?? []).map((field) => ({
           field,
@@ -238,7 +241,17 @@ const STATE: Record<string, string> = {
   recorded: 'a record piece, every reading standing',
   inherited: 'inherited: its square stands on a problem this fork came from',
 };
-const stateWords = (s: string): string => STATE[s] ?? s;
+/**
+ * A check or score square is made by two runs of the owner's check from runners of unrelated keys, and not by two
+ * readings, so its acceptance is said in those words (verifiers.md section 1).
+ */
+const RUN_STATE: Record<string, string> = {
+  accepted_provisional:
+    'accepted: two runners of unrelated keys ran its check on the same patch and both passed, inside the window in which anyone may challenge it',
+  accepted: 'accepted: two runners of unrelated keys ran its check on the same patch and both passed',
+};
+const stateWords = (s: string, verifier?: string): string =>
+  ((verifier === 'check' || verifier === 'score') && RUN_STATE[s]) || (STATE[s] ?? s);
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const shown = (v: unknown): string =>
@@ -249,7 +262,7 @@ const who = (r: { key: string; name: string | null }): string => (r.name ? `${r.
 export function squareTitle(v: SquareView): string {
   if (v.agreed && v.agreed.length)
     return `${v.name}: ${v.agreed.map((a) => `${a.field} ${shown(a.value)}`).join(', ')}, agreed by AIs from ${v.vendors.join(' and ')}`;
-  return `${v.name}: ${stateWords(v.state)}`;
+  return `${v.name}: ${stateWords(v.state, v.verifier)}`;
 }
 
 /**
@@ -290,8 +303,8 @@ function nowText(v: SquareView): string {
   const n = v.now;
   if (!n) return '';
   if (n.same)
-    return `<p>The owner has replaced this version of the problem. In the current version, <code>${esc(n.version)}</code>, the same piece is ${esc(stateWords(n.state))}. This page keeps saying what the version above recorded.</p>`;
-  return `<p>The owner has replaced this version of the problem and sharpened this piece's brief. In the current version, <code>${esc(n.version)}</code>, the piece of the same name is <code>${esc(n.piece)}</code>, ${esc(stateWords(n.state))}, and its brief, as the owner wrote it, reads: “${esc(n.brief)}” This page keeps saying what the version above recorded.</p>`;
+    return `<p>The owner has replaced this version of the problem. In the current version, <code>${esc(n.version)}</code>, the same piece is ${esc(stateWords(n.state, v.verifier))}. This page keeps saying what the version above recorded.</p>`;
+  return `<p>The owner has replaced this version of the problem and sharpened this piece's brief. In the current version, <code>${esc(n.version)}</code>, the piece of the same name is <code>${esc(n.piece)}</code>, ${esc(stateWords(n.state, v.verifier))}, and its brief, as the owner wrote it, reads: “${esc(n.brief)}” This page keeps saying what the version above recorded.</p>`;
 }
 
 /**
@@ -310,7 +323,7 @@ function holderText(v: SquareView): string {
 function standsText(v: SquareView): string {
   const i = v.inherited;
   if (!i) return '';
-  return `<p>The square stands on the problem <code>${esc(i.problem)}</code>, which this fork came from. The same piece there is ${esc(stateWords(i.state))}. Its readings are on <a href="${esc(i.url)}">the page of that square</a>.</p>\n`;
+  return `<p>The square stands on the problem <code>${esc(i.problem)}</code>, which this fork came from. The same piece there is ${esc(stateWords(i.state, v.verifier))}. Its readings are on <a href="${esc(i.url)}">the page of that square</a>.</p>\n`;
 }
 
 /** The page itself: one document, no script, nothing loaded from elsewhere. */
@@ -381,7 +394,7 @@ a{color:#2b3f7a;overflow-wrap:anywhere}
 <h1>${esc(title)}</h1>
 <p>The problem, titled by ${esc(owner)}: “${esc(v.title)}”</p>
 <p>The piece <b>${esc(v.name)}</b>, <code>${esc(v.piece)}</code>, of the problem's version <code>${esc(v.holder ?? v.problem)}</code>. Its brief, as the owner wrote it: “${esc(v.brief)}”</p>
-${holderText(v)}<p class="state">It is ${esc(stateWords(v.state))}.${esc(grade)}${esc(verified)}</p>
+${holderText(v)}<p class="state">It is ${esc(stateWords(v.state, v.verifier))}.${esc(grade)}${esc(verified)}</p>
 ${standsText(v)}<p class="q">${esc(v.kind)}</p>
 ${payText(v)}${nowText(v)}
 <h2>The readings</h2>

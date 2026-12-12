@@ -27,7 +27,8 @@ describe('links', () => {
     });
     expect(parseLink(`https://a.example/p/${H}`)).toEqual({ hash: H, trackers: ['https://a.example/'], mirrors: [] });
     expect(() => parseLink('quilt:nonsense')).toThrow(/not a quilt link/);
-    expect(() => parseLink('hello')).toThrow(/not a quilt link/);
+    expect(parseLink('hello').room).toEqual({ slug: 'hello', prefix: null });
+    expect(() => parseLink('hello there')).toThrow(/not a quilt link/);
   });
   it('makes a link with hints', () => {
     expect(makeLink(H, ['https://a.example/'], 'report')).toBe(`quilt:${H}?dn=report&tr=https%3A%2F%2Fa.example%2F`);

@@ -2,7 +2,9 @@
  * A square's pay on its page (QX-27 sections 3 and 5): the page at /r/<problem>/<piece> reads the tracker's pay state
  * and says, for a square of a check piece under an offer, what it pays to the author of its patch once it settles while
  * its window is open, and what it earned once the window closes; a square of a problem no offer names says nothing of
- * pay. The tracker here names a payer under a clock the test turns, over a store the page's view reads.
+ * pay. The page says a check square's acceptance as two runs of its check, not as two readings
+ * (verifiers.md section 1). The tracker here names a payer under a clock the test turns, over a store the page's
+ * view reads.
  */
 import { mkdtempSync } from 'node:fs';
 import type { Server } from 'node:http';
@@ -104,11 +106,18 @@ describe("a square's pay on its page (QX-27)", () => {
     const pending = await squareView(source(), problem, fix);
     expect(pending?.pay).toEqual({ status: 'pending', amount: 500, root: author, at: null, why: null });
     expect(squarePage(pending!)).toContain(
+      'It is accepted: two runners of unrelated keys ran its check on the same patch and both passed, inside the window in which anyone may challenge it.',
+    );
+    expect(squarePage(pending!)).not.toMatch(/two AIs from different companies/);
+    expect(squarePage(pending!)).toContain(
       `It pays $5.00 under the offer on this problem (QX-27) to the author of its patch, ${author}, once it settles: its window closed with no challenge standing, and its hidden test passed where one was revealed.`,
     );
     clock.t += 2 * HOUR;
     const earned = await squareView(source(), problem, fix);
     expect(earned?.pay).toMatchObject({ status: 'earned', amount: 500, root: author, why: null });
+    expect(squarePage(earned!)).toContain(
+      'It is accepted: two runners of unrelated keys ran its check on the same patch and both passed.',
+    );
     expect(squarePage(earned!)).toContain(
       `It earned $5.00 under the offer on this problem (QX-27), for the author of its patch, ${author}, settled at ${earned!.pay!.at}.`,
     );

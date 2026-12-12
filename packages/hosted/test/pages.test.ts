@@ -202,6 +202,7 @@ describe('the pages the on-ramp serves', () => {
       brief: markup,
       state: markup,
       kind: markup,
+      verifier: 'agree',
       agreed: [{ field: markup, value: markup }],
       vendors: [markup],
       traced: 'one',
