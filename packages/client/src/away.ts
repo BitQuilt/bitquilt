@@ -11,7 +11,9 @@
  * offered. The schedule is a launchd user agent on a Mac and a crontab line elsewhere (schedule.ts). Every run is
  * appended to away.log beside the record. Before the agent, and whether or not one is here, a turn runs the owner's
  * part (owner-turn.ts), which reveals the owner's gold that has come due (QX-16, gold.ts): that needs no model, and it
- * is what a square verifies and the coin mints on.
+ * is what a square verifies and the coin mints on. Then the trackers are asked what the run would be handed, as its
+ * connector would ask them, and the agent is started only where a piece waits: a run handed nothing still spends a
+ * session on the person's plan.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -70,6 +72,8 @@ export const AWAY_TOOLS = [
 export const DEFAULT_CAP = 5;
 export const AWAY_FILE = 'away.json';
 export const AWAY_LOG = 'away.log';
+/** A turn's line where the trackers offer this key nothing: no agent is started, and no run is counted. */
+export const NOTHING_WAITING = 'Nothing waits for this key on any tracker, so no agent was started.';
 
 /**
  * One day of the record: how many runs, how many pieces returned, and which, so the summary can ask what became of
@@ -285,7 +289,10 @@ export interface TurnOptions {
   codexConfig?: string;
   timeoutMs?: number;
   now?: () => Date;
-  /** The Quilt over this home, for the owner's gold due (QX-16); the gold step is skipped when left out. */
+  /**
+   * The Quilt over this home, for the owner's part (owner-turn.ts) and for asking the trackers whether a piece waits
+   * before an agent is started; both are skipped when left out, and the agent is started as it would be.
+   */
   quilt?: () => Quilt;
 }
 
@@ -315,8 +322,9 @@ export interface Turn {
 
 /**
  * One turn: the owner's part first (the gold due revealed, the briefs sharpened and the proposed pieces taken), whether
- * or not an agent runs; then nothing when today's cap is reached or no agent CLI is here; else the run recorded, the
- * agent run with the connector under the cap, and a line in away.log saying how it went.
+ * or not an agent runs; then nothing when today's cap is reached or no agent CLI is here; then nothing, and a line in
+ * away.log, when the trackers offer this key no piece; else the run recorded, the agent run with the connector under
+ * the cap, and a line in away.log saying how it went.
  */
 export async function awayTurn(o: TurnOptions): Promise<Turn> {
   const now = o.now ?? (() => new Date());
@@ -324,11 +332,12 @@ export async function awayTurn(o: TurnOptions): Promise<Turn> {
   const log = join(o.home, AWAY_LOG);
   const dirs = o.dirs ?? searchDirs(o.env);
   const agent = findAgent(dirs, o.exists);
+  const quilt = o.quilt ? o.quilt() : null;
   let gold: Revealed[] = [];
   let sharpened: Sharpened[] = [];
   let taken: Taken[] = [];
   let goldSaid = '';
-  if (o.quilt) {
+  if (quilt) {
     // The sentence a brief lacks comes from the agent on this machine, or from the caller.
     const ask =
       o.sentence ??
@@ -345,12 +354,13 @@ export async function awayTurn(o: TurnOptions): Promise<Turn> {
       sharpened,
       taken,
       said: goldSaid,
-    } = await ownerTurn(o.quilt(), ask, (line) => appendFileSync(log, `${line}\n`), now));
+    } = await ownerTurn(quilt, ask, (line) => appendFileSync(log, `${line}\n`), now));
   }
   const before = readAway(file, now());
-  const none = (why: string): Turn => {
+  // A turn that starts nothing writes its line where the owner's part said something, or where `logged` asks.
+  const none = (why: string, logged = false): Turn => {
     const line = goldSaid ? `${why} ${goldSaid}` : why;
-    if (goldSaid) appendFileSync(log, `${now().toISOString()} ${line}\n`);
+    if (goldSaid || logged) appendFileSync(log, `${now().toISOString()} ${line}\n`);
     return {
       ran: false,
       agent: null,
@@ -379,6 +389,15 @@ export async function awayTurn(o: TurnOptions): Promise<Turn> {
           codexModel(readIfThere(o.codexConfig ?? join(homedir(), '.codex', 'config.toml'))),
           lastMessage,
         );
+  // The trackers asked what the run would be handed, with the model it declares and what it can do: where nothing
+  // waits, the agent would only be told so, and is not started. Where the asking fails, the agent is started as before.
+  const waits = quilt
+    ? await quilt
+        .awayAs(inv.model)
+        .anyOffered()
+        .catch(() => true)
+    : true;
+  if (!waits) return none(NOTHING_WAITING, true);
   const started = now();
   recordRun(file, agent.name, started);
   const run = await runAgent(inv, {

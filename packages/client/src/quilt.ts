@@ -43,7 +43,7 @@ import {
 } from '@bitquilt/core';
 import * as coin from './coin.js';
 import type { CoinBalance } from './coin.js';
-import { type Config, type Identity, createKey, loadKey, wordsDue } from './config.js';
+import { type Config, type Identity, createKey, loadKey, whileAway, wordsDue } from './config.js';
 import { draftEnvelope, patternProblems, patternProblemsText } from './pattern.js';
 import type { Door } from './door.js';
 import * as gold from './gold.js';
@@ -311,6 +311,17 @@ export interface Handed {
   seams: Seam[];
 }
 
+/** The piece `next` would claim on a problem, chosen and not claimed, with what the claim needs. */
+interface Chosen {
+  hash: Hash;
+  state: State;
+  pick: Pick;
+  stake: number;
+  /** Coin in place of standing (QX-17), where the stake is paid that way. */
+  plan: CoinPlan | null;
+  seams: Seam[];
+}
+
 /** Whether a string is one of the core's fixed decline reasons. */
 /** A line said in a problem's room (QX-25): where it went, its event's id, and its number once a tracker took it. */
 export interface Said extends Posted {
@@ -403,6 +414,15 @@ export class Quilt {
   /** The person at the page hands in as a person: the same key and resolver, model `human`, capability `person`. */
   static asPerson(config: Config, identity: Identity | null, resolver: Resolver): Quilt {
     return new Quilt({ ...config, model: 'human', can: ['person', 'web', 'files'] }, identity, resolver, 'human');
+  }
+
+  /**
+   * This Quilt as a run while away asks (away.ts): the same key and resolver, the model the run declares, and what a
+   * run while away can do (`whileAway`), so the trackers answer it as they answer the run's own connector.
+   */
+  awayAs(model: string): Quilt {
+    const config = { ...this.config, model, can: whileAway(this.config.can) };
+    return new Quilt(config, this.identity, this.resolver, this.hostName, this.witness);
   }
 
   /** The home's library, held by the resolver: every Quilt over one resolver reads and writes the same one. */
@@ -1025,20 +1045,55 @@ export class Quilt {
   }
 
   /**
-   * The rarest piece for this key, claimed: the tracker's assisted next where one answers and names a piece, else the
-   * core's `next` over the map; a lock of standing or of coin before the claim where the problem asks a stake of the
-   * piece (QX-15, QX-17); the claim recorded in the library. With no problem named, `offered`. With QUILT_NEXT_ONLY set
-   * to `verify`, only a piece within the second reader's pool (`pool`), and nothing claimed when there is none. On a
-   * fork, the map's pick leaves out the pieces the tracker says are inherited (QX-23 section 5).
+   * The rarest piece for this key, claimed: the piece `choose` names, a lock of standing or of coin before the claim
+   * where the problem asks a stake of the piece (QX-15, QX-17), and the claim recorded in the library. With no problem
+   * named, `offered`.
    */
   async next(input: string): Promise<Handed> {
     if (!input.trim()) return this.offered();
     const id = this.needKey();
     // QX-28 section 2: a sealed reading that is due goes out before another piece is taken.
     await this.revealDueQuietly();
-    const { hash, state, tracker, layer, superseded } = await this.open(input);
-    if (superseded) throw new Error(`that problem was replaced by its owner; the work is on ${superseded}`);
+    const { hash, state, pick, stake, plan, seams } = await this.choose(input);
     const trackers = this.trackersFor(hash);
+    // 4. The lock before the claim, where a stake is asked.
+    const lock = await staking.lockBefore(this.door, hash, pick.piece.hash, trackers, stake, plan);
+    // 5. The claim, stamped after the lock so the two fold in order; where it went comes back as `posted`, refused or
+    // not.
+    const claim = this.sign({
+      quilt: 1,
+      type: 'claim',
+      problem: hash,
+      piece: pick.piece.hash,
+      key: id.address,
+      ts: this.stamp(2),
+      body: { by: this.by() },
+    });
+    const posted = await this.resolver.post(claim, hash, trackers);
+    // 6. The claim in the library.
+    this.library.pieces[pick.piece.hash] = {
+      problem: hash,
+      name: pick.piece.name,
+      when: claim.ts,
+      what: 'claimed',
+      verifier: pick.piece.verifier,
+    };
+    this.save();
+    return { hash, pick, posted, owner: nameOf(state, state.envelope.problem.owner), stake, lock, seams };
+  }
+
+  /**
+   * The piece `next` claims for this key on a problem, chosen and nothing claimed: the tracker's assisted next where
+   * one answers and names a piece, else the core's `next` over the map, else coin in place of standing, with the stake
+   * the claim asks and the seams the tracker handed over. With QUILT_NEXT_ONLY set to `verify`, only a piece within the
+   * second reader's pool (`pool`). On a fork, the map's pick leaves out the pieces the tracker says are inherited
+   * (QX-23 section 5). Throws where there is nothing for this key. With `opened` false the read is the node's own, as
+   * `open` keeps it.
+   */
+  private async choose(input: string, opened = true): Promise<Chosen> {
+    const id = this.needKey();
+    const { hash, state, tracker, layer, superseded } = await this.open(input, opened);
+    if (superseded) throw new Error(`that problem was replaced by its owner; the work is on ${superseded}`);
     // The second reader's pool, where the environment asks for one: empty, there is nothing to verify, and no claim is
     // made. Everything below picks within it.
     const pool = this.pool(state);
@@ -1083,32 +1138,9 @@ export class Quilt {
             ? `every piece left on that problem asks a stake this key's free standing cannot cover (${tracker})`
             : `nothing for this key on that problem right now${this.beyond(state)}`,
       );
-    // 4. The lock before the claim, where a stake is asked.
-    const lock = await staking.lockBefore(this.door, hash, pick.piece.hash, trackers, stake, plan);
-    // 5. The claim, stamped after the lock so the two fold in order; where it went comes back as `posted`, refused or
-    // not.
-    const claim = this.sign({
-      quilt: 1,
-      type: 'claim',
-      problem: hash,
-      piece: pick.piece.hash,
-      key: id.address,
-      ts: this.stamp(2),
-      body: { by: this.by() },
-    });
-    const posted = await this.resolver.post(claim, hash, trackers);
-    // 6. The claim in the library.
-    this.library.pieces[pick.piece.hash] = {
-      problem: hash,
-      name: pick.piece.name,
-      when: claim.ts,
-      what: 'claimed',
-      verifier: pick.piece.verifier,
-    };
-    this.save();
     // The seams belong to the piece the tracker named; a piece the map picked instead has none here.
     const seams = asked.pick?.piece.hash === pick.piece.hash ? asked.seams : [];
-    return { hash, pick, posted, owner: nameOf(state, state.envelope.problem.owner), stake, lock, seams };
+    return { hash, state, pick, stake, plan, seams };
   }
 
   /**
@@ -1278,10 +1310,31 @@ export class Quilt {
    * (QX-5).
    */
   async offered(): Promise<Handed> {
+    const handed = await this.firstOffered((p) => this.next(p));
+    if (!handed) throw new Error('nothing to do for this key on any tracker right now');
+    return handed;
+  }
+
+  /**
+   * Whether `offered` would hand this key a piece, asked the same way and nothing claimed, each problem read as the
+   * node's own (`open`). The hourly turn asks it before it starts an agent (away.ts). A sealed reading that is due goes
+   * out first, as it does before any piece is taken (QX-28 section 2). A tracker holds what its offer and its next
+   * name for this key a minute, so the agent that asks next is handed the same piece.
+   */
+  async anyOffered(): Promise<boolean> {
+    await this.revealDueQuietly();
+    return (await this.firstOffered((p) => this.choose(p, false))) !== null;
+  }
+
+  /**
+   * The first of the problems `offered` asks, in its order, that `take` answers without throwing: the standing list,
+   * then each tracker's offer. Null where none does.
+   */
+  private async firstOffered<T>(take: (input: string) => Promise<T>): Promise<T | null> {
     const id = this.needKey();
     for (const p of Object.keys(this.library.seeding)) {
       try {
-        return await this.next(p);
+        return await take(p);
       } catch {
         /* nothing there for this key right now */
       }
@@ -1295,13 +1348,13 @@ export class Quilt {
         )?.offers ?? [];
       for (const o of offers) {
         try {
-          return await this.next(`${t}p/${o.problem}`);
+          return await take(`${t}p/${o.problem}`);
         } catch {
           /* the next offer */
         }
       }
     }
-    throw new Error('nothing to do for this key on any tracker right now');
+    return null;
   }
 
   /** Keeping a problem (QX-4): a seed event on its log, and the problem in this client's standing list. */

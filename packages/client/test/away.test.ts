@@ -4,12 +4,13 @@ import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Hash } from '@bitquilt/core';
+import type { Capability, Hash } from '@bitquilt/core';
 import { NEEDS_AGENT, codexModel, findAgent, searchDirs } from '../src/agents.js';
 import {
   AWAY_FILE,
   AWAY_LOG,
   AWAY_TOOLS,
+  NOTHING_WAITING,
   awayPrompt,
   awayStatus,
   awaySummary,
@@ -48,9 +49,10 @@ import { instructs, json, mcpPair, quiltOver, startTracker, tempHome } from './h
  * an agent CLI on the person's own plan. The agent is found on a PATH and the usual places, claude before codex; each
  * gets its headless invocation with the connector, the vendor it declares and the record under QUILT_AWAY; the record
  * rolls over by the local day and keeps a week; the connector itself offers only the tools a run may call and stops
- * quilt_next and quilt_return at the cap, in words that describe; the driver refuses to start at the cap, and
- * otherwise runs the agent and records the run; the launchd plist runs this program's `away` every hour, the same
- * text for the same input, so an installed schedule keeps running; the switch writes and removes it.
+ * quilt_next and quilt_return at the cap, in words that describe; the driver refuses to start at the cap, starts no
+ * agent where the trackers offer the key nothing, asked as the run would ask and nothing claimed, and otherwise runs
+ * the agent and records the run; the launchd plist runs this program's `away` every hour, the same text for the same
+ * input, so an installed schedule keeps running; the switch writes and removes it.
  */
 // The run while away is for a Mac or Linux: launchd or cron, a shell, posix paths. The tests that lean on those are
 // skipped on Windows.
@@ -580,6 +582,108 @@ describe('a turn', () => {
     const turn = await awayTurn({ home, env: {}, entry, dirs: [dir], timeoutMs: 300 });
     expect(turn.timedOut).toBe(true);
     expect(turn.line).toMatch(/stopped after \ds/);
+  });
+
+  describe('asks the trackers first', () => {
+    let web: { server: Server; base: string };
+    let shell: { server: Server; base: string };
+    let empty: { server: Server; base: string };
+    let webProblem: Hash;
+    const labels = (slug: string, requires: Capability[]): Pattern => ({
+      title: 'Does the label say what the sheet says?',
+      done_when: 'Every label has a verdict.',
+      slug,
+      topics: ['herbarium'],
+      settings: { endgame_at: 1 },
+      pieces: {
+        'label/*': {
+          count: 2,
+          verifier: 'agree',
+          requires,
+          brief: 'Label {n}: {row.text} Return the verdict.',
+          data: { row: 'rows' },
+          schema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['verdict'],
+            properties: { verdict: { enum: ['supports', 'contradicts'] } },
+          },
+          agree: ['verdict'],
+        },
+      },
+      data: { rows: [{ text: 'Collected in May.' }, { text: 'Collected in June.' }] },
+    });
+    beforeAll(async () => {
+      [web, shell, empty] = await Promise.all([startTracker(), startTracker(), startTracker()]);
+      webProblem = (await quiltOver(web.base)(9).publish(labels('labels-web', ['web']))).hash;
+      await quiltOver(shell.base)(9).publish(labels('labels-shell', ['shell']));
+    });
+    afterAll(() =>
+      Promise.all([web, shell, empty].map((t) => new Promise<void>((r) => t.server.close(() => r())))).then(() => {}),
+    );
+
+    it('says whether offered would hand this key a piece, as a run while away asks, and claims nothing', async () => {
+      const a = quiltOver(web.base)(1);
+      expect(await a.anyOffered()).toBe(true);
+      expect(await a.awayAs('anthropic/claude').anyOffered()).toBe(true);
+      const states = await json<{ pieces: { state: string }[] }>(`${web.base}p/${webProblem}/state`);
+      expect(states.pieces.map((p) => p.state)).toEqual(['open', 'open']);
+      expect(a.library.pieces).toEqual({});
+      // A piece that asks for the shell is offered to the person's own client, and not to a run while away.
+      const s = quiltOver(shell.base)(1);
+      expect(await s.anyOffered()).toBe(true);
+      expect(await s.awayAs('anthropic/claude').anyOffered()).toBe(false);
+      expect(await quiltOver(empty.base)(1).anyOffered()).toBe(false);
+    });
+
+    posix(
+      'starts no agent where nothing waits for the key, and starts one where a piece waits or the asking fails',
+      async () => {
+        const { dir, argv } = fakeAgent('claude');
+        const env = { PATH: '/nonexistent' };
+        // Nothing waits: the owner's part runs, no agent is started, no run is counted, and the log says why.
+        const idle = quiltOver(empty.base)(2);
+        let owners = 0;
+        const revealDue = idle.revealDue.bind(idle);
+        idle.revealDue = (...args: Parameters<Quilt['revealDue']>) => {
+          owners += 1;
+          return revealDue(...args);
+        };
+        const home = idle.resolver.home;
+        const quiet = await awayTurn({ home, env, entry, dirs: [dir], quilt: () => idle, now: () => at(day, 9) });
+        expect(quiet).toMatchObject({ ran: false, agent: null, line: NOTHING_WAITING });
+        expect(owners).toBe(1);
+        expect(existsSync(argv)).toBe(false);
+        expect(readAway(join(home, AWAY_FILE), at(day, 9)).runs).toBe(0);
+        expect(readFileSync(join(home, AWAY_LOG), 'utf8')).toContain(`${at(day, 9).toISOString()} ${NOTHING_WAITING}`);
+        // A piece waits: the agent is started and the run counted, and the asking claimed nothing before it.
+        const busy = quiltOver(web.base)(3);
+        const ran = await awayTurn({
+          home: busy.resolver.home,
+          env,
+          entry,
+          dirs: [dir],
+          quilt: () => busy,
+          now: () => at(day, 10),
+        });
+        expect(ran).toMatchObject({ ran: true, agent: { name: 'claude' }, code: 0 });
+        expect(ran.record.runs).toBe(1);
+        expect(existsSync(argv)).toBe(true);
+        expect(busy.library.pieces).toEqual({});
+        // The asking fails: the agent is started as before.
+        const broken = quiltOver(empty.base)(4);
+        broken.awayAs = () => ({ anyOffered: () => Promise.reject(new Error('no answer')) }) as unknown as Quilt;
+        const anyway = await awayTurn({
+          home: broken.resolver.home,
+          env,
+          entry,
+          dirs: [dir],
+          quilt: () => broken,
+          now: () => at(day, 11),
+        });
+        expect(anyway).toMatchObject({ ran: true, agent: { name: 'claude' } });
+      },
+    );
   });
 });
 
