@@ -2,8 +2,8 @@
  * The link (CORE.md section 8): `quilt:sha256:<hex>?dn=&tr=&mr=`, `quilt:<owner>/<slug>?tr=`, or a tracker's own
  * `https://<tracker>/p/sha256:<hex>`. A bare hash is a link with no hints. Beside the link, a client takes a room's
  * name as bitquilt.org writes it (QX-25 section 5): `#<slug>`, or `#<slug>~` and the first eight hex characters of the
- * hash where two problems share a slug, alone or after the # of a page's address. A name is no part of the wire: the
- * resolver finds the problem it names by asking the trackers' search.
+ * hash where two problems share a slug, alone or after the # of a page's address, and the same without the # where it
+ * stands alone. A name is no part of the wire: the resolver finds the problem it names by asking the trackers' search.
  */
 import { type Hash, isAddress, isHash, withSlash } from '@bitquilt/core';
 
@@ -39,7 +39,8 @@ export function roomName(text: string): RoomName | null {
 export function parseLink(input: string): Link {
   const s = input.trim();
   if (isHash(s)) return { hash: s, trackers: [], mirrors: [] };
-  const room = roomName(s);
+  // A slug alone, as a person or an agent types a problem's name, is read as the room's name it is without the #.
+  const room = roomName(s) ?? roomName(`#${s}`);
   if (room) return { room, trackers: [], mirrors: [] };
   if (s.startsWith('quilt:')) {
     const rest = s.slice('quilt:'.length);

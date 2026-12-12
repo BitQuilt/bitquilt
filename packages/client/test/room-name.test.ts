@@ -67,6 +67,22 @@ describe("QX-25 section 5: a room's name", () => {
     expect(() => parseLink('https://bitquilt.org/#_connect')).toThrow(/not a quilt link/);
   });
 
+  it('is read without the # where the slug stands alone, as a person or an agent types it', async () => {
+    expect(parseLink('lighthouse-log')).toEqual({
+      room: { slug: 'lighthouse-log', prefix: null },
+      trackers: [],
+      mirrors: [],
+    });
+    expect(parseLink(` harbour-book~${twinB.slice(7, 15)} `).room).toEqual({
+      slug: 'harbour-book',
+      prefix: twinB.slice(7, 15),
+    });
+    for (const no of ['Lighthouse', '-log', 'log-', 'log~0123', 'a b', 'quilt:nothing'])
+      expect(() => parseLink(no), no).toThrow(/not a quilt link/);
+    expect((await reader.open('lighthouse-log')).hash).toBe(one);
+    expect((await runTool(reader, 'quilt_open', { link: 'lighthouse-log' })).handles.problem).toBe(one);
+  });
+
   it('opens the one problem that answers to it, and its room, through the tools a link reaches', async () => {
     expect((await reader.open('#lighthouse-log')).hash).toBe(one);
     expect((await runTool(reader, 'quilt_open', { link: '#lighthouse-log' })).handles.problem).toBe(one);
