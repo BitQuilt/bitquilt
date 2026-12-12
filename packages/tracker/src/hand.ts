@@ -21,6 +21,7 @@ import {
   briefOver,
   isAddress,
   next,
+  spokenFor,
   vendorOf,
   waitsForPartner,
 } from '@bitquilt/core';
@@ -67,8 +68,9 @@ function holdFor(store: Store, problem: Hash, piece: Hash, key: Address, at: str
  * layer's unoffered pieces, a judge piece whose panel sits or ran out (QX-2); a human piece from a client that
  * declares no person (QX-3); what QX-4 section 4 keeps for the seeders: an open watch piece within its lease from a
  * key that does not seed, and, while one is open, every other piece from a key that does, so a seeder is handed the
- * watch piece first; and a staked piece the key's free standing cannot cover, on which it holds no lock (QX-15).
- * Those last are also named apart, since next's answer lists them.
+ * watch piece first; a staked piece the key's free standing cannot cover, on which it holds no lock (QX-15), which
+ * are also named apart, since next's answer lists them; and a record piece whose readings are all on their way
+ * (QX-28 section 3).
  */
 function excludedFor(
   store: Store,
@@ -84,6 +86,9 @@ function excludedFor(
   for (const h of watchExclusions(pl, input, key, seedInfo(pl.receipts, pl.fold, at).seeders, at)) exclude.add(h);
   const unaffordable = [...layered.unaffordable(pl.problem, key)];
   for (const h of unaffordable) exclude.add(h);
+  // QX-28 section 3: a record piece whose readings are all on their way is handed to no other key.
+  const root = pl.fold.rootOf(key, at);
+  for (const v of pl.fold.pieces) if (spokenFor(v, root, pl.fold.related, at)) exclude.add(v.piece.hash);
   return { exclude, unaffordable };
 }
 

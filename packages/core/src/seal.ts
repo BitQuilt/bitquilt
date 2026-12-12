@@ -37,9 +37,19 @@ export function readersOf(v: PieceView, at: string): Set<Address> {
 }
 
 /**
+ * QX-28 section 3: the roots on their way to a reading of a piece at `at`: each reading it, and each with a live claim
+ * on it, since a claim is a reading under way.
+ */
+export function onTheWay(v: PieceView, at: string): Set<Address> {
+  const roots = readersOf(v, at);
+  for (const c of v.claims) if (c.until > at) roots.add(c.root);
+  return roots;
+}
+
+/**
  * QX-28 section 3: "a sealed reading waits for its partner" on the piece, for a root that could be that partner: a
- * commit on it is neither revealed nor abandoned, fewer roots read it than its kind wants, and none of them is the
- * root or related to it.
+ * commit on it is neither revealed nor abandoned, fewer roots are on their way to a reading of it than its kind wants,
+ * and none of them is the root or related to it.
  */
 export function waitsForPartner(
   v: PieceView,
@@ -49,9 +59,25 @@ export function waitsForPartner(
 ): boolean {
   const wanted = readingsWanted(v.piece.verifier);
   if (wanted === null) return false;
-  const readers = readersOf(v, at);
-  if (readers.size >= wanted || [...readers].some((r) => related(r, root, at))) return false;
+  const coming = onTheWay(v, at);
+  if (coming.size >= wanted || [...coming].some((r) => related(r, root, at))) return false;
   return v.commits.some((c) => !c.revealed && c.abandonAt > at);
+}
+
+/**
+ * QX-28 section 3: "a record piece whose readings are all on their way is handed to no other key", since the door
+ * refuses a reading past the n it wants (QX-20 section 2): the roots on their way to a reading of it, none the root or
+ * related to it, are as many as it wants.
+ */
+export function spokenFor(
+  v: PieceView,
+  root: Address,
+  related: (a: Address, b: Address, at: string) => boolean,
+  at: string,
+): boolean {
+  const k = kindOf(v.piece.verifier);
+  if (k?.kind !== 'record' || k.wanted === null) return false;
+  return [...onTheWay(v, at)].filter((r) => !related(r, root, at)).length >= k.wanted;
 }
 
 /**

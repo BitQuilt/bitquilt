@@ -1,7 +1,8 @@
 /**
  * docs/ext/QX-28.md sections 1 to 4, the core's part of sealed readings, over folds built here: the readings each kind
- * wants; a sealed reading that waits for its partner, and for whom; each standing of a sealed reading, due and not;
- * and a blind reading told from one made after another root's answer was public.
+ * wants; a sealed reading that waits for its partner, and for whom, a live claim counted as a reading on its way; a
+ * record piece whose readings are all on their way, spoken for; each standing of a sealed reading, due and not; and a
+ * blind reading told from one made after another root's answer was public.
  */
 import { describe, expect, it } from 'vitest';
 import { type Envelope, problemHash } from '../src/envelope.js';
@@ -9,7 +10,15 @@ import { type Receipt, type Unsigned, commitHash, eventId, newNonce, signEvent }
 import type { Hash } from '../src/hash.js';
 import { signObject } from '../src/keys.js';
 import { reduce } from '../src/reduce.js';
-import { blindReadings, readersOf, readingsWanted, sealStanding, waitsForPartner } from '../src/seal.js';
+import {
+  blindReadings,
+  onTheWay,
+  readersOf,
+  readingsWanted,
+  sealStanding,
+  spokenFor,
+  waitsForPartner,
+} from '../src/seal.js';
 import { addr, byOf, clock, key } from './helpers.js';
 
 const owner = key(9),
@@ -111,6 +120,33 @@ describe('sealed readings in the core (QX-28)', () => {
     const lint = hashOf('lint');
     ({ v, s } = viewOf([reading(A, lint, t(5), null).commit], t(6), lint));
     expect(waitsForPartner(v, addr(B), s.related, t(6))).toBe(false);
+  });
+
+  it('counts a live claim as a reading on its way, so a partner already under way fills the pair, and a record piece whose readings are all on their way is spoken for', () => {
+    const pair = hashOf('pair/3');
+    const a = reading(A, pair, t(5), null);
+    // B has claimed the piece and not yet committed: the pair is on its way, and C is no partner of A.
+    let { v, s } = viewOf([claim(A, pair, t(0)), a.commit, claim(B, pair, t(6))], t(7), pair);
+    expect([...onTheWay(v, t(7))].sort()).toEqual([addr(A), addr(B)].sort());
+    expect(readersOf(v, t(7)).size).toBe(1);
+    expect(waitsForPartner(v, addr(C), s.related, t(7))).toBe(false);
+    // Once B's claim of two hours lapses with nothing committed, A's reading waits for a partner again.
+    ({ v, s } = viewOf([claim(A, pair, t(0)), a.commit, claim(B, pair, t(6))], t(6 + 120), pair));
+    expect(waitsForPartner(v, addr(C), s.related, t(6 + 120))).toBe(true);
+    // A record:3 piece with a commit and two claims is spoken for, to a fourth root and not to the claimants.
+    const record = hashOf('record');
+    const lines = [
+      claim(A, record, t(0)),
+      reading(A, record, t(5), null).commit,
+      claim(B, record, t(6)),
+      claim(C, record, t(7)),
+    ];
+    ({ v, s } = viewOf(lines, t(8), record));
+    expect(spokenFor(v, addr(key(4)), s.related, t(8))).toBe(true);
+    expect(spokenFor(v, addr(C), s.related, t(8))).toBe(false);
+    // An agree piece is never spoken for: a third reading settles a dispute.
+    ({ v, s } = viewOf([claim(A, pair, t(0)), a.commit, claim(B, pair, t(6))], t(7), pair));
+    expect(spokenFor(v, addr(C), s.related, t(7))).toBe(false);
   });
 
   it('says where a sealed reading stands: waiting, due on its partners, on another answer seen, on the claim or the commit about to end, and done', () => {
