@@ -98,16 +98,24 @@ export function next(state: State, key: Address, client: Client, now: string, op
       a.pos - b.pos,
   );
   const best = scored[0]!;
+  return pickOf(best.v, state, best.availability);
+}
+
+/**
+ * The pick of one piece, as `next` hands it: its brief rendered, its schema and agree fields, what it requires and its
+ * lease. A client hands a piece its key holds again in this shape too.
+ */
+export function pickOf(v: PieceView, state: State, availability: number): Pick {
   return {
-    piece: best.v.piece,
-    state: best.v.state,
-    brief: renderInputs(best.v, state),
-    ...(best.v.piece.schema ? { schema: best.v.piece.schema } : {}),
+    piece: v.piece,
+    state: v.state,
+    brief: renderInputs(v, state),
+    ...(v.piece.schema ? { schema: v.piece.schema } : {}),
     // The agree fields as the reducer computes them: the piece's `agree`, or every required field when it names none.
-    agree: best.v.piece.schema ? agreeFields(best.v.piece.schema, best.v.piece.agree) : [],
-    requires: best.v.piece.requires,
-    lease_h: best.v.piece.lease_h ?? settings.lease_h,
-    availability: best.availability,
+    agree: v.piece.schema ? agreeFields(v.piece.schema, v.piece.agree) : [],
+    requires: v.piece.requires,
+    lease_h: v.piece.lease_h ?? state.envelope.problem.settings.lease_h,
+    availability,
   };
 }
 

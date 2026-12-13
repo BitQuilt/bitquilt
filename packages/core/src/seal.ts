@@ -38,11 +38,11 @@ export function readersOf(v: PieceView, at: string): Set<Address> {
 
 /**
  * QX-28 section 3: the roots on their way to a reading of a piece at `at`: each reading it, and each with a live claim
- * on it, since a claim is a reading under way.
+ * on it that it has not declined, since a claim is a reading under way and a decline hands the piece back unanswered.
  */
 export function onTheWay(v: PieceView, at: string): Set<Address> {
   const roots = readersOf(v, at);
-  for (const c of v.claims) if (c.until > at) roots.add(c.root);
+  for (const c of v.claims) if (c.until > at && !v.declined.has(c.root)) roots.add(c.root);
   return roots;
 }
 

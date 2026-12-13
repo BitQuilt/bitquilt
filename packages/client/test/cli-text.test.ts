@@ -118,6 +118,9 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
 describe('the command line says what the tools say', () => {
+  /** The piece `quilt next --json` claimed for the home, which the next case hands back first. */
+  let claimed: Hash;
+
   it("prints quilt_open's text for `quilt open`, the gold and the replaced-by line with it", async () => {
     const text = (await runTool(asCli(), 'quilt_open', { link: older })).text;
     expect(text).toContain(
@@ -141,10 +144,13 @@ describe('the command line says what the tools say', () => {
     const handed = await asCli(keepsPosts).next(newer);
     const out = JSON.parse(await cli('next', newer, '--json')) as unknown;
     expect(out).toEqual(JSON.parse(JSON.stringify(handedJson(handed))));
-    expect(out).toMatchObject({ problem: newer, posted: { at: base, queued: false } });
+    expect(out).toMatchObject({ problem: newer, posted: { at: base, queued: false }, held: null });
+    claimed = handed.pick.piece.hash;
   });
 
   it("prints quilt_next's text for `quilt next`, the claim said as the tool says it", async () => {
+    // `next` hands a key the piece it holds and has not answered (QX-28 section 5), so the last case's is handed back.
+    await asCli().decline(newer, claimed, 'no_time');
     const text = (await runTool(asCli(keepsPosts), 'quilt_next', { problem: newer })).text;
     expect(text).toContain(`of problem ${newer}`);
     expect(text.endsWith(`\nThe claim was posted to ${base}.`)).toBe(true);

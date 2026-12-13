@@ -121,6 +121,7 @@ describe('quilt_next', () => {
       stake: 0,
       lock: null,
       seams: [],
+      held: null,
       ...over,
     });
   const quilt = (over: Partial<Handed>) =>
@@ -147,6 +148,15 @@ describe('quilt_next', () => {
     );
     expect(await text(quilt({ posted: queued }), 'quilt_next')).toBe(
       [`The piece of ${A64} by Ada, stake 0.`, 'The claim waits in the queue; no tracker answered.'].join('\n'),
+    );
+  });
+
+  it('says a piece this key holds and has not answered was handed again, and nothing more claimed (QX-28)', async () => {
+    expect(await text(quilt({ held: '2026-12-12T10:00:00.000Z' }), 'quilt_next')).toBe(
+      [
+        `The piece of ${A64} by Ada, stake 0.`,
+        'This key claimed this piece at 2026-12-12T10:00:00.000Z and has not answered it yet, so nothing more was claimed.',
+      ].join('\n'),
     );
   });
 });

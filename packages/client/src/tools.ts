@@ -321,16 +321,19 @@ export async function runTool(quilt: Quilt, name: ToolName, input: ToolInput): P
     case 'quilt_window_io':
       return { text: JSON.stringify(await windowAnswer(quilt, input)), handles: {} };
     case 'quilt_next': {
-      const { hash: h, pick, posted, owner, stake, lock, seams } = await quilt.next(str('problem'));
+      const { hash: h, pick, posted, owner, stake, lock, seams, held } = await quilt.next(str('problem'));
       const locked =
         lock === 'coin'
           ? `, after a lock of ${stake} backed by coin on the coin log`
           : lock === 'standing'
             ? `, after a lock of ${stake}`
             : '';
-      const claimed = posted.queued
-        ? 'The claim waits in the queue; no tracker answered.'
-        : `The claim was posted to ${posted.at}${locked}.`;
+      // QX-28 section 5: a piece this key holds and has not answered is handed again, and nothing more is claimed.
+      const claimed = held
+        ? `This key claimed this piece at ${held} and has not answered it yet, so nothing more was claimed.`
+        : posted.queued
+          ? 'The claim waits in the queue; no tracker answered.'
+          : `The claim was posted to ${posted.at}${locked}.`;
       // QX-19: a disputed piece comes with its seams, one a line, so the reader replays both sides before it reads.
       const pay = await quilt.problemPay(h);
       const text = [quilt.pieceText(h, pick, owner, stake, pay), ...seamsText(seams, (k) => k), claimed].join('\n');

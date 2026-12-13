@@ -1,8 +1,9 @@
 /**
  * docs/ext/QX-28.md sections 1 to 4, the core's part of sealed readings, over folds built here: the readings each kind
  * wants; a sealed reading that waits for its partner, and for whom, a live claim counted as a reading on its way; a
- * record piece whose readings are all on their way, spoken for; each standing of a sealed reading, due and not; and a
- * blind reading told from one made after another root's answer was public.
+ * record piece whose readings are all on their way, spoken for, and wanted again once a claimant declines it; each
+ * standing of a sealed reading, due and not; and a blind reading told from one made after another root's answer was
+ * public.
  */
 import { describe, expect, it } from 'vitest';
 import { type Envelope, problemHash } from '../src/envelope.js';
@@ -147,6 +148,23 @@ describe('sealed readings in the core (QX-28)', () => {
     // An agree piece is never spoken for: a third reading settles a dispute.
     ({ v, s } = viewOf([claim(A, pair, t(0)), a.commit, claim(B, pair, t(6))], t(7), pair));
     expect(spokenFor(v, addr(C), s.related, t(7))).toBe(false);
+  });
+
+  it('counts a claim its root declined as on its way to nothing, so a record piece it spoke for is wanted again', () => {
+    const record = hashOf('record');
+    const lines = [
+      claim(A, record, t(0)),
+      reading(A, record, t(5), null).commit,
+      claim(B, record, t(6)),
+      claim(C, record, t(7)),
+      ev(C, 'decline', t(9), { reason: 'no_time' }, record),
+    ];
+    // C's claim is live for two hours yet, but C handed the piece back: two of the three wanted are on their way.
+    const { v, s } = viewOf(lines, t(10), record);
+    expect(v.claims.some((c) => c.root === addr(C) && c.until > t(10))).toBe(true);
+    expect([...onTheWay(v, t(10))].sort()).toEqual([addr(A), addr(B)].sort());
+    expect(spokenFor(v, addr(key(4)), s.related, t(10))).toBe(false);
+    expect(waitsForPartner(v, addr(key(4)), s.related, t(10))).toBe(true);
   });
 
   it('says where a sealed reading stands: waiting, due on its partners, on another answer seen, on the claim or the commit about to end, and done', () => {

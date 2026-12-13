@@ -10,7 +10,9 @@ import { json, quiltOver, startTracker } from './helpers.js';
  * alone and keeps the answer in the home, which the page and the card never show; it waits while no partner has
  * committed, the tracker hands its piece to the next reader first, and once that reader's sealed return is in, each
  * reveals what is due and both readings are blind. A claim about to lapse reveals a reading with no partner. A sealed
- * return on a kind read once, or one that does not fit its piece's schema, is refused before anything is signed.
+ * return on a kind read once, or one that does not fit its piece's schema, is refused before anything is signed. And
+ * `next` hands a key the piece it holds and has not answered, claiming nothing more, until the key answers or declines
+ * it (section 5).
  */
 let server: Server;
 let base: string;
@@ -133,5 +135,38 @@ describe('sealed readings from the client (QX-28)', () => {
     );
     expect((await pieceOf(note)).sealed + (await pieceOf(slice)).sealed).toBe(0);
     expect(Object.keys(sealedIn(a))).toEqual([]);
+  });
+});
+
+describe('a piece this key holds and has not answered (QX-28 section 5)', () => {
+  it('is handed again by next with nothing more claimed, and let go once it is answered or declined', async () => {
+    const c = quiltOver(base)(4, 'anthropic/claude');
+    const held = (await owner.publish({ ...pattern, title: 'Held slices', slug: 'held-slices' })).hash;
+    const claims = async () =>
+      (await (await fetch(`${base}p/${held}/events`)).text())
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l).event)
+        .filter((e) => e.type === 'claim' && e.key === c.identity!.address).length;
+    const first = await c.next(held);
+    expect(first.held).toBe(null);
+    // Asked again, as an AI asks to read its piece a second time: the same piece, and no second claim.
+    const again = await c.next(held);
+    expect(again.pick.piece.hash).toBe(first.pick.piece.hash);
+    expect(again.pick.brief).toBe(first.pick.brief);
+    expect(again.held).toEqual(expect.any(String));
+    expect(again.posted).toEqual({ at: null, queued: false });
+    expect(await claims()).toBe(1);
+    // Answered, sealed here, the piece is let go and next claims another.
+    await c.seal(held, first.pick.piece.hash, { events: 0, hits: 1 });
+    const second = await c.next(held);
+    expect(second.held).toBe(null);
+    expect(second.pick.piece.hash).not.toBe(first.pick.piece.hash);
+    // Declined, the piece is let go too.
+    await c.decline(held, second.pick.piece.hash, 'no_time');
+    const third = await c.next(held);
+    expect(third.held).toBe(null);
+    expect([first.pick.piece.hash, second.pick.piece.hash]).not.toContain(third.pick.piece.hash);
+    expect(await claims()).toBe(3);
   });
 });

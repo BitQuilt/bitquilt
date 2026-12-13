@@ -103,7 +103,10 @@ describe('stake at the door, from the client', () => {
     expect(me.text).toContain(
       `Standing: 2, earned by work and not for sale (locked 2, free to stake 0) at ${base}; locks: 2 on ${r.pick.piece.hash} of ${p}`,
     );
-    // The other piece is beyond what is free now.
+    // Asked again, `next` hands the piece it holds (QX-28 section 5). Handed back, the lock behind it stays live until
+    // the claim runs out (QX-15 section 3), so the other piece is beyond what is free now.
+    expect((await a.next(p)).pick.piece.hash).toBe(r.pick.piece.hash);
+    await a.decline(p, r.pick.piece.hash, 'no_time');
     await expect(a.next(p)).rejects.toThrow(/free standing cannot cover/);
     const next = await runTool(b, 'quilt_next', { problem: p });
     expect(next.text).toContain('after a lock of 2');
