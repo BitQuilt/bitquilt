@@ -29,6 +29,7 @@ import {
   isHash,
   newNonce,
   next,
+  pickOf,
   plainTextProblems,
   problemHash,
   readersOf,
@@ -309,9 +310,17 @@ export interface Handed {
    * empty otherwise.
    */
   seams: Seam[];
+  /**
+   * When this key claimed the piece, where `next` handed again a piece the key holds and has not answered, and claimed
+   * nothing; null where this `next` claimed it.
+   */
+  held: string | null;
 }
 
-/** The piece `next` would claim on a problem, chosen and not claimed, with what the claim needs. */
+/**
+ * The piece `next` would claim on a problem, chosen and not claimed, with what the claim needs; or the piece this key
+ * holds and has not answered, with when it was claimed, which `next` hands again and does not claim.
+ */
 interface Chosen {
   hash: Hash;
   state: State;
@@ -320,6 +329,7 @@ interface Chosen {
   /** Coin in place of standing (QX-17), where the stake is paid that way. */
   plan: CoinPlan | null;
   seams: Seam[];
+  held: string | null;
 }
 
 /** Whether a string is one of the core's fixed decline reasons. */
@@ -1046,15 +1056,18 @@ export class Quilt {
 
   /**
    * The rarest piece for this key, claimed: the piece `choose` names, a lock of standing or of coin before the claim
-   * where the problem asks a stake of the piece (QX-15, QX-17), and the claim recorded in the library. With no problem
-   * named, `offered`.
+   * where the problem asks a stake of the piece (QX-15, QX-17), and the claim recorded in the library. A piece this key
+   * holds on the problem and has not answered is handed again, and nothing is claimed (QX-28 section 5). With no
+   * problem named, `offered`.
    */
   async next(input: string): Promise<Handed> {
     if (!input.trim()) return this.offered();
     const id = this.needKey();
     // QX-28 section 2: a sealed reading that is due goes out before another piece is taken.
     await this.revealDueQuietly();
-    const { hash, state, pick, stake, plan, seams } = await this.choose(input);
+    const { hash, state, pick, stake, plan, seams, held } = await this.choose(input);
+    const owner = nameOf(state, state.envelope.problem.owner);
+    if (held) return { hash, pick, posted: { at: null, queued: false }, owner, stake, lock: null, seams, held };
     const trackers = this.trackersFor(hash);
     // 4. The lock before the claim, where a stake is asked.
     const lock = await staking.lockBefore(this.door, hash, pick.piece.hash, trackers, stake, plan);
@@ -1079,7 +1092,29 @@ export class Quilt {
       verifier: pick.piece.verifier,
     };
     this.save();
-    return { hash, pick, posted, owner: nameOf(state, state.envelope.problem.owner), stake, lock, seams };
+    return { hash, pick, posted, owner, stake, lock, seams, held: null };
+  }
+
+  /**
+   * QX-28 section 5: the piece this key holds on a problem and has not answered, with when it was claimed: a live
+   * claim of the key's root on it, no commit, reveal or run of that root on it, no decline from it, no answer this home
+   * has sent on it, and the piece still read. A second `next`, as an AI asks to read its piece again, is handed that
+   * piece, and claims no second one, which would count a reading on its way that never comes (QX-28 section 3). Null
+   * where the key holds none.
+   */
+  private heldPiece(state: State): { pick: Pick; at: string } | null {
+    const now = this.stamp();
+    const root = state.rootOf(this.needKey().address, now);
+    for (const v of state.pieces) {
+      if (v.state === 'accepted' || v.state === 'unreachable') continue;
+      const claim = v.claims.filter((c) => c.root === root && c.until > now).at(-1);
+      if (!claim || v.declined.has(root)) continue;
+      if ([...v.commits, ...v.reveals, ...v.runs].some((x) => x.root === root)) continue;
+      const kept = this.library.pieces[v.piece.hash];
+      if (kept && kept.what !== 'claimed') continue;
+      return { pick: pickOf(v, state, v.availability), at: claim.at };
+    }
+    return null;
   }
 
   /**
@@ -1087,13 +1122,15 @@ export class Quilt {
    * one answers and names a piece, else the core's `next` over the map, else coin in place of standing, with the stake
    * the claim asks and the seams the tracker handed over. With QUILT_NEXT_ONLY set to `verify`, only a piece within the
    * second reader's pool (`pool`). On a fork, the map's pick leaves out the pieces the tracker says are inherited
-   * (QX-23 section 5). Throws where there is nothing for this key. With `opened` false the read is the node's own, as
-   * `open` keeps it.
+   * (QX-23 section 5). A piece this key holds and has not answered comes first, as `held` (QX-28 section 5). Throws
+   * where there is nothing for this key. With `opened` false the read is the node's own, as `open` keeps it.
    */
   private async choose(input: string, opened = true): Promise<Chosen> {
     const id = this.needKey();
     const { hash, state, tracker, layer, superseded } = await this.open(input, opened);
     if (superseded) throw new Error(`that problem was replaced by its owner; the work is on ${superseded}`);
+    const held = this.heldPiece(state);
+    if (held) return { hash, state, pick: held.pick, stake: 0, plan: null, seams: [], held: held.at };
     // The second reader's pool, where the environment asks for one: empty, there is nothing to verify, and no claim is
     // made. Everything below picks within it.
     const pool = this.pool(state);
@@ -1140,7 +1177,7 @@ export class Quilt {
       );
     // The seams belong to the piece the tracker named; a piece the map picked instead has none here.
     const seams = asked.pick?.piece.hash === pick.piece.hash ? asked.seams : [];
-    return { hash, state, pick, stake, plan, seams };
+    return { hash, state, pick, stake, plan, seams, held: null };
   }
 
   /**

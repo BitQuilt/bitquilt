@@ -63,18 +63,24 @@ describe('next, where it hands nothing', () => {
     );
   });
 
-  it('counts the pieces left that ask for more, once the one it could work is claimed', async () => {
+  it('counts the pieces left that ask for more, once the one it could work is claimed and handed back', async () => {
     const q = declaring(2, ['web']);
-    expect((await q.next(mixed)).pick.piece.name).toBe('statement');
+    const held = (await q.next(mixed)).pick.piece;
+    expect(held.name).toBe('statement');
+    // Asked again while it holds the piece, `next` hands it that piece (QX-28 section 5); declined, it is let go.
+    expect((await q.next(mixed)).held).toEqual(expect.any(String));
+    await q.decline(mixed, held.hash, 'no_time');
     await expect(q.next(mixed)).rejects.toThrow(
       `${NOTHING}: 1 of the 1 pieces left there ask for shell, and this client declares web`,
     );
   });
 
   it('says only that nothing is there where no piece left asks for more than the client declares', async () => {
-    // A key is not handed the piece it holds a claim on, and this problem has no other.
+    // A key is not handed a piece it declined, and this problem has no other.
     const q = declaring(3, ['web', 'files', 'shell']);
-    expect((await q.next(read)).pick.piece.name).toBe('statement');
+    const held = (await q.next(read)).pick.piece;
+    expect(held.name).toBe('statement');
+    await q.decline(read, held.hash, 'no_time');
     await expect(q.next(read)).rejects.toThrow(new RegExp(`^${NOTHING}$`));
   });
 });

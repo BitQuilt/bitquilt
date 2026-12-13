@@ -1057,9 +1057,10 @@ export function foundText(found: FoundCounts | null | undefined): string {
 /**
  * A piece handed over, as JSON for a program that works it (`quilt next --json`, the page's `/api/next`): the problem
  * and the piece, its state, its kind and how strongly that kind earns a square, the brief, the schema, the fields that
- * agree, what it requires, the lease, where the claim went and what was locked, the workspace and the check of a
- * `check` or `score` piece, what its square pays where the problem pays, and the seams of a piece whose two readings
- * differ, each a line with every side's passage quoted and its signer named, as quilt_next says them.
+ * agree, what it requires, the lease, where the claim went, or when this key claimed a piece it holds and was handed
+ * again (QX-28 section 5), and what was locked, the workspace and the check of a `check` or `score` piece, what its
+ * square pays where the problem pays, and the seams of a piece whose two readings differ, each a line with every side's
+ * passage quoted and its signer named, as quilt_next says them.
  */
 export function handedJson(
   h: {
@@ -1070,6 +1071,7 @@ export function handedJson(
     stake: number;
     lock: 'standing' | 'coin' | null;
     seams: readonly Seam[];
+    held?: string | null;
   },
   name: (key: string) => string = (k) => k,
   pay: ProblemPay | null = null,
@@ -1091,6 +1093,7 @@ export function handedJson(
     workspace: p.piece.workspace ?? null,
     check: p.piece.check ?? null,
     posted: h.posted,
+    held: h.held ?? null,
     stake: h.stake,
     lock: h.lock,
     pay: piecePay(pay, p.piece.verifier),
