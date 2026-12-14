@@ -20,7 +20,8 @@ import { hex, quiltOver, startTracker, tempHome } from './helpers.js';
  * (QX-19 section 4), what the accepted squares found, and the record pieces' readings (QX-20). quilt_read opens with
  * what quilt_open says, the replaced-by line included. `quilt next --json` prints the piece as handedJson makes it, as
  * before. And the command line's help: `quilt help`, `--help` and `-h` print the commands and run none of them, after
- * a command as before one, and the list names every command the program takes.
+ * a command as before one, and the list names every command the program takes. A return or a decline takes its piece
+ * by its name and its problem by its slug, as `quilt next` takes one.
  */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const run = promisify(execFile);
@@ -185,6 +186,19 @@ describe("the command line's help", () => {
     await expect(cli('return', newer, 'statement/9', '{}')).rejects.toThrow(
       'no piece named statement/9 on that problem',
     );
+  });
+
+  it('takes a problem by its slug where a return or a decline names one, as `quilt next` takes one', async () => {
+    // The slug is the line's, so the answer lands on the version the work is at.
+    const out = JSON.parse(
+      await cli('return', 'cli-text', 'question', '{"stance":"grounds","reading":"its table bears the claim out"}'),
+    ) as { commit: { at: string } };
+    expect(out).toMatchObject({ commit: { at: base } });
+    const piece = (await asCli().open(newer)).state.pieces.find((v) => v.piece.name === 'question')!;
+    expect(piece.reveals.map((r) => r.key)).toContain(loadKey(home)!.address);
+    const declined = JSON.parse(await cli('decline', 'cli-text', 'statement/1', 'no_time')) as { at: string };
+    expect(declined).toMatchObject({ at: base });
+    await expect(cli('return', 'no-such-problem-here', 'question', '{}')).rejects.toThrow();
   });
 
   it('names every command the program takes', async () => {

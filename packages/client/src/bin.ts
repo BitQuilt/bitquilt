@@ -152,6 +152,14 @@ function make(hostName?: string): Quilt {
 }
 
 /**
+ * A problem as the command line names it: its hash, or a link or a slug, opened as `quilt next` opens one. A program
+ * that was handed a piece by the problem's slug hands its answer back by the same word.
+ */
+async function problemOf(quilt: Quilt, problem: string): Promise<Hash> {
+  return isHash(problem) ? problem : (await quilt.open(problem)).hash;
+}
+
+/**
  * A piece as the command line names it: its hash, or its name on the problem, which `quilt next` prints first and a
  * person or a program reaches for.
  */
@@ -555,7 +563,7 @@ async function main(): Promise<void> {
       const words = wordsOf(args, ['--patch']);
       const rests = !patchFile && words[4] ? (JSON.parse(words[4]) as RestAsked[]) : [];
       const quilt = make();
-      const problem = words[1] as Hash;
+      const problem = await problemOf(quilt, words[1] ?? '');
       const piece = await pieceOf(quilt, problem, words[2] ?? '');
       if (args.includes('--seal')) {
         if (patchFile || rests.length) throw new Error('a sealed return takes no patch and no rests');
@@ -594,9 +602,10 @@ async function main(): Promise<void> {
     case 'decline': {
       // One of the core's DECLINE_REASONS; `decline` refuses any other before it is signed.
       const quilt = make();
+      const problem = await problemOf(quilt, args[1] ?? '');
       const r = await quilt.decline(
-        args[1] as Hash,
-        await pieceOf(quilt, args[1] as Hash, args[2] ?? ''),
+        problem,
+        await pieceOf(quilt, problem, args[2] ?? ''),
         (args[3] ?? 'cannot') as DeclineReason,
       );
       console.log(JSON.stringify(r));
