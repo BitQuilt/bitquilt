@@ -1056,11 +1056,13 @@ export function foundText(found: FoundCounts | null | undefined): string {
 
 /**
  * A piece handed over, as JSON for a program that works it (`quilt next --json`, the page's `/api/next`): the problem
- * and the piece, its state, its kind and how strongly that kind earns a square, the brief, the schema, the fields that
- * agree, what it requires, the lease, where the claim went, or when this key claimed a piece it holds and was handed
- * again (QX-28 section 5), and what was locked, the workspace and the check of a `check` or `score` piece, what its
- * square pays where the problem pays, and the seams of a piece whose two readings differ, each a line with every side's
- * passage quoted and its signer named, as quilt_next says them.
+ * and the piece, its state, its kind and how strongly that kind earns a square, the brief, the owner as a person is
+ * told it, by the name its key has taken where it has one, and beside it the owner's key, its address, since a name is
+ * no key and a program holds a problem to the key, the schema, the fields that agree, what it requires, the lease,
+ * where the claim went, or when this key claimed a piece it holds and was handed again (QX-28 section 5), and what was
+ * locked, the workspace and the check of a `check` or `score` piece, what its square pays where the problem pays, and
+ * the seams of a piece whose two readings differ, each a line with every side's passage quoted and its signer named, as
+ * quilt_next says them.
  */
 export function handedJson(
   h: {
@@ -1068,6 +1070,7 @@ export function handedJson(
     pick: Pick;
     posted: Posted;
     owner: string;
+    ownerKey: string;
     stake: number;
     lock: 'standing' | 'coin' | null;
     seams: readonly Seam[];
@@ -1086,6 +1089,7 @@ export function handedJson(
     kind: kindWords(p.piece.verifier),
     brief: p.brief,
     owner: h.owner,
+    owner_key: h.ownerKey,
     schema: p.schema ?? null,
     agree: p.agree,
     requires: p.requires,

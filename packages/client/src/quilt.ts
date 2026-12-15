@@ -302,7 +302,10 @@ export interface Handed {
   hash: Hash;
   pick: Pick;
   posted: Posted;
+  /** The owner as a person is told it: the name its key has taken, where it has one, else the key's address. */
   owner: string;
+  /** The owner's key, its address as the envelope gives it: a name is no key, so a program reads this. */
+  ownerKey: Address;
   stake: number;
   lock: 'standing' | 'coin' | null;
   /**
@@ -1066,8 +1069,10 @@ export class Quilt {
     // QX-28 section 2: a sealed reading that is due goes out before another piece is taken.
     await this.revealDueQuietly();
     const { hash, state, pick, stake, plan, seams, held } = await this.choose(input);
-    const owner = nameOf(state, state.envelope.problem.owner);
-    if (held) return { hash, pick, posted: { at: null, queued: false }, owner, stake, lock: null, seams, held };
+    const ownerKey = state.envelope.problem.owner as Address;
+    const owner = nameOf(state, ownerKey);
+    if (held)
+      return { hash, pick, posted: { at: null, queued: false }, owner, ownerKey, stake, lock: null, seams, held };
     const trackers = this.trackersFor(hash);
     // 4. The lock before the claim, where a stake is asked.
     const lock = await staking.lockBefore(this.door, hash, pick.piece.hash, trackers, stake, plan);
@@ -1092,7 +1097,7 @@ export class Quilt {
       verifier: pick.piece.verifier,
     };
     this.save();
-    return { hash, pick, posted, owner, stake, lock, seams, held: null };
+    return { hash, pick, posted, owner, ownerKey, stake, lock, seams, held: null };
   }
 
   /**
