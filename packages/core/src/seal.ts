@@ -1,9 +1,9 @@
 /**
  * Sealed readings (docs/ext/QX-28.md): a reading committed now and revealed later, once the readings its piece wants
  * are committed, so that no reader sees another's answer before its own is bound. Read over a fold, pure: how many
- * readings a piece's kind wants, whether a sealed reading on a piece waits for a partner a root could be, when a
- * sealed reading is due to be revealed, and which readings were made blind. None of it moves a piece's state, and no
- * rule of reading 2 reads it.
+ * readings a piece's kind wants, whether a sealed reading on a piece waits for a partner a root could be, whether a
+ * record piece wants another reading a root could give, when a sealed reading is due to be revealed, and which readings
+ * were made blind. None of it moves a piece's state, and no rule of reading 2 reads it.
  */
 import type { Hash } from './hash.js';
 import type { Address } from './keys.js';
@@ -62,6 +62,23 @@ export function waitsForPartner(
   const coming = onTheWay(v, at);
   if (coming.size >= wanted || [...coming].some((r) => related(r, root, at))) return false;
   return v.commits.some((c) => !c.revealed && c.abandonAt > at);
+}
+
+/**
+ * QX-28 section 3: a record piece "wants another reading", for a root that could give it: fewer roots are on their way
+ * to a reading of it than it wants, and none of them is the root or related to it. Whether a reading stands on the
+ * piece is the layer's word (QX-20 section 2), and the tracker asks both before it hands such a piece next.
+ */
+export function wantsAnother(
+  v: PieceView,
+  root: Address,
+  related: (a: Address, b: Address, at: string) => boolean,
+  at: string,
+): boolean {
+  const k = kindOf(v.piece.verifier);
+  if (k?.kind !== 'record' || k.wanted === null) return false;
+  const coming = onTheWay(v, at);
+  return coming.size < k.wanted && ![...coming].some((r) => related(r, root, at));
 }
 
 /**

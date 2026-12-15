@@ -3,10 +3,10 @@
  * it on one problem, with the seams between the readings that stand (QX-19 section 4) and its brief filled from the
  * squares its inputs inherit (QX-23 section 3), and the offer across the problems here, each piece the one next would
  * name. Both leave out the pieces one rule keeps from the key, `excludedFor`, keep for last a piece only the asker's
- * vendor has read, `keptForLast`, hand first a piece on which a sealed reading waits for its partner, `pairsFirst`
- * (QX-28 section 3), and hold what they hand out for that key a minute, so two clients here are not handed the same
- * piece at once. A function here takes the hand-out's part of the tracker's context, `Reads`, the store alone, or the
- * query alone.
+ * vendor has read, `keptForLast`, hand first a piece on which a sealed reading waits for its partner, `pairsFirst`,
+ * and next a record piece on which a reading stands and which wants another, `wantedNext` (QX-28 section 3), and hold
+ * what they hand out for that key a minute, so two clients here are not handed the same piece at once. A function here
+ * takes the hand-out's part of the tracker's context, `Reads`, the store alone, or the query alone.
  */
 import type { ServerResponse } from 'node:http';
 import {
@@ -15,6 +15,7 @@ import {
   type Capability,
   type Client,
   type Hash,
+  type PieceView,
   type ProblemLayer,
   type ReduceInput,
   type Seam,
@@ -24,6 +25,7 @@ import {
   spokenFor,
   vendorOf,
   waitsForPartner,
+  wantsAnother,
 } from '@bitquilt/core';
 import type { Layer } from './challenge.js';
 import { Refusal, json } from './http.js';
@@ -120,24 +122,53 @@ function keptForLast(pl: ProblemLayer, key: Address, client: Client, at: string,
 }
 
 /**
- * QX-28 section 3: "a piece on which a sealed reading waits for its partner is handed first", so the second reading is
- * made while the first is still sealed and neither reader sees the other's answer before its own is bound. Where next
- * would hand the key such a piece, every other piece is left out and the core's order picks among them; where it would
- * hand none, the pieces left out are as they were.
+ * What is left out so that the pieces `these` names for the key's root come before every other: where next would
+ * hand the key one of them, every other piece is left out and the core's order picks among them; where it would hand
+ * none, the pieces left out are as they were.
  */
-function pairsFirst(pl: ProblemLayer, key: Address, client: Client, at: string, exclude: Set<Hash>): Set<Hash> {
+function before(
+  pl: ProblemLayer,
+  key: Address,
+  client: Client,
+  at: string,
+  exclude: Set<Hash>,
+  these: (v: PieceView, root: Address) => boolean,
+): Set<Hash> {
   const fold = pl.fold;
   const root = fold.rootOf(key, at);
-  const waiting = fold.pieces.filter((v) => !exclude.has(v.piece.hash) && waitsForPartner(v, root, fold.related, at));
-  if (waiting.length === 0) return exclude;
-  const others = fold.pieces.filter((v) => !waiting.includes(v)).map((v) => v.piece.hash);
+  const named = fold.pieces.filter((v) => !exclude.has(v.piece.hash) && these(v, root));
+  if (named.length === 0) return exclude;
+  const others = fold.pieces.filter((v) => !named.includes(v)).map((v) => v.piece.hash);
   const without = new Set<Hash>([...exclude, ...others]);
   return next(fold, key, client, at, { exclude: without }) ? without : exclude;
 }
 
-/** What assisted next and the offer leave out for the key on one problem: each rule here, in its order. */
+/**
+ * QX-28 section 3: "a piece on which a sealed reading waits for its partner is handed first", so the second reading is
+ * made while the first is still sealed and neither reader sees the other's answer before its own is bound.
+ */
+function pairsFirst(pl: ProblemLayer, key: Address, client: Client, at: string, exclude: Set<Hash>): Set<Hash> {
+  return before(pl, key, client, at, exclude, (v, root) => waitsForPartner(v, root, pl.fold.related, at));
+}
+
+/**
+ * QX-28 section 3: "a record piece on which a reading stands and which wants another is handed next, before a piece
+ * nobody has read", so a record is not left one reading short while the rest of its problem is read once. The core's
+ * order hands the rarest piece first, and a piece with a reading on it is rarer than none that is open.
+ */
+function wantedNext(pl: ProblemLayer, key: Address, client: Client, at: string, exclude: Set<Hash>): Set<Hash> {
+  const stands = (v: PieceView) => (pl.byHash.get(v.piece.hash)?.record?.standing.length ?? 0) > 0;
+  return before(pl, key, client, at, exclude, (v, root) => stands(v) && wantsAnother(v, root, pl.fold.related, at));
+}
+
+/**
+ * What assisted next and the offer leave out for the key on one problem: each rule here, in its order. A sealed reading
+ * that waits for its partner comes before a reading that stands open, since its holder's answer is still bound.
+ */
 function leftOutFor(pl: ProblemLayer, key: Address, client: Client, at: string, exclude: Set<Hash>): Set<Hash> {
-  return pairsFirst(pl, key, client, at, keptForLast(pl, key, client, at, exclude));
+  const kept = keptForLast(pl, key, client, at, exclude);
+  const pairs = pairsFirst(pl, key, client, at, kept);
+  return pairs === kept ? wantedNext(pl, key, client, at, kept) : pairs;
 }
 
 /** Assisted next (CORE.md): the piece this tracker hands the key on one problem, held for it a minute. */
@@ -173,7 +204,8 @@ export function assisted(cx: Reads, res: ServerResponse, hash: Hash, query: URLS
       if ((v.state !== 'needs_verify' && v.state !== 'disputed') || pl.byHash.get(v.piece.hash)?.record)
         exclude.add(v.piece.hash);
   // A piece only the asker's vendor has read is kept for last: its reading there would make no square. A piece on which
-  // a sealed reading waits for its partner is handed first (QX-28 section 3).
+  // a sealed reading waits for its partner is handed first, and next a record piece that wants another reading
+  // (QX-28 section 3).
   const pick = next(state, key, client, at, { exclude: leftOutFor(pl, key, client, at, exclude) });
   if (!pick) {
     json(res, 200, { piece: null, unaffordable });
