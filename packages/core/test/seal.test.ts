@@ -1,9 +1,9 @@
 /**
  * docs/ext/QX-28.md sections 1 to 4, the core's part of sealed readings, over folds built here: the readings each kind
  * wants; a sealed reading that waits for its partner, and for whom, a live claim counted as a reading on its way; a
- * record piece whose readings are all on their way, spoken for, and wanted again once a claimant declines it; each
- * standing of a sealed reading, due and not; and a blind reading told from one made after another root's answer was
- * public.
+ * record piece whose readings are all on their way, spoken for, and wanted again once a claimant declines it; a record
+ * piece that wants another reading, and from whom; each standing of a sealed reading, due and not; and a blind reading
+ * told from one made after another root's answer was public.
  */
 import { describe, expect, it } from 'vitest';
 import { type Envelope, problemHash } from '../src/envelope.js';
@@ -19,6 +19,7 @@ import {
   sealStanding,
   spokenFor,
   waitsForPartner,
+  wantsAnother,
 } from '../src/seal.js';
 import { addr, byOf, clock, key } from './helpers.js';
 
@@ -165,6 +166,35 @@ describe('sealed readings in the core (QX-28)', () => {
     expect([...onTheWay(v, t(10))].sort()).toEqual([addr(A), addr(B)].sort());
     expect(spokenFor(v, addr(key(4)), s.related, t(10))).toBe(false);
     expect(waitsForPartner(v, addr(key(4)), s.related, t(10))).toBe(true);
+  });
+
+  it('has a record piece want another reading from a root unrelated to those on their way, until as many are as it wants', () => {
+    const record = hashOf('record');
+    // A has read it and revealed: of the three it wants, one root is on its way, and B or C could be the next.
+    const a = reading(A, record, t(5), t(6));
+    let { v, s } = viewOf(a.lines, t(7), record);
+    expect(wantsAnother(v, addr(B), s.related, t(7))).toBe(true);
+    // Its reader is no second reader of it.
+    expect(wantsAnother(v, addr(A), s.related, t(7))).toBe(false);
+    // B has claimed it: two are on their way, a third is wanted still, and B is not asked twice.
+    ({ v, s } = viewOf([...a.lines, claim(B, record, t(8))], t(9), record));
+    expect(wantsAnother(v, addr(C), s.related, t(9))).toBe(true);
+    expect(wantsAnother(v, addr(B), s.related, t(9))).toBe(false);
+    // C seals a reading: three are on their way, and it wants no more from anyone.
+    const c = reading(C, record, t(10), null);
+    ({ v, s } = viewOf([...a.lines, claim(B, record, t(8)), c.commit], t(11), record));
+    expect(wantsAnother(v, addr(owner), s.related, t(11))).toBe(false);
+    // B's claim lapses two hours after its receipt with nothing behind it, and a third reading is wanted again.
+    ({ v, s } = viewOf([...a.lines, claim(B, record, t(8)), c.commit], t(8 + 121), record));
+    expect(onTheWay(v, t(8 + 121)).size).toBe(2);
+    expect(wantsAnother(v, addr(B), s.related, t(8 + 121))).toBe(true);
+    // An agree piece is left to the core's order, and a check piece takes one patch.
+    const pair = hashOf('pair/2');
+    ({ v, s } = viewOf(reading(A, pair, t(5), t(6)).lines, t(7), pair));
+    expect(wantsAnother(v, addr(B), s.related, t(7))).toBe(false);
+    const lint = hashOf('lint');
+    ({ v, s } = viewOf([], t(7), lint));
+    expect(wantsAnother(v, addr(B), s.related, t(7))).toBe(false);
   });
 
   it('says where a sealed reading stands: waiting, due on its partners, on another answer seen, on the claim or the commit about to end, and done', () => {

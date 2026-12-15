@@ -9,7 +9,10 @@ import { addr, boot, envelope, key } from './helpers.js';
  * an open piece; once the readings it wants are committed, the core's order hands an open piece again; and a record
  * piece whose readings are all on their way is handed to nobody else, even where nothing else is left. The state
  * counts the commits sealed and says each reading blind where its commit was received before any other root's reveal
- * on the piece: both readings of the sealed pair, and on a piece revealed at once, the first and not the second.
+ * on the piece: both readings of the sealed pair, and on a piece revealed at once, the first and not the second. A
+ * record piece a reading stands on, revealed with no partner, is handed next: before every piece nobody has read, by
+ * assisted next and by the offer, to anyone but its reader, until a second root has claimed it; an agree piece with one
+ * reading open is left to the core's order.
  */
 const owner = key(9),
   A = key(1),
@@ -59,9 +62,34 @@ async function seal(k: Uint8Array, piece: Hash, events: number) {
     accepted(`/p/${P}/events`, ev(k, 'reveal', { return: ret, nonce, by: by('anthropic/claude') }, P, piece));
 }
 
+/** A reading revealed at once on a piece of a problem: the claim, the commit and the reveal that opens it. */
+async function readAtOnce(problem: Hash, k: Uint8Array, piece: Hash, events: number) {
+  const ret = { events };
+  const nonce = newNonce();
+  await accepted(`/p/${problem}/events`, ev(k, 'claim', { by: by('anthropic/claude') }, problem, piece));
+  await accepted(`/p/${problem}/events`, ev(k, 'commit', { h: commitHash(ret, nonce) }, problem, piece));
+  await accepted(
+    `/p/${problem}/events`,
+    ev(k, 'reveal', { return: ret, nonce, by: by('anthropic/claude') }, problem, piece),
+  );
+}
+
 let slice1: Hash;
 let openA: () => Promise<Hash>;
 let openB: () => Promise<Hash>;
+// A second problem, where a reading is revealed with no partner.
+const env2 = envelope(
+  owner,
+  'read-once',
+  { ...pieces, 'slice/*': { ...pieces['slice/*'], count: 4 } },
+  { title: 'Slices read once' },
+);
+const R = problemHash(env2);
+const pieceOfR = async (name: string) =>
+  (await get<{ pieces: PieceState[] }>(`/p/${R}/state`)).pieces.find((p) => p.name === name)!;
+const nextOnR = async (k: Uint8Array, model = 'anthropic%2Fclaude') =>
+  (await get<{ piece: Hash | null }>(`/p/${R}/next?key=${addr(k)}&can=web&model=${model}`)).piece;
+let slice2: Hash;
 
 describe('sealed readings at the tracker (QX-28)', () => {
   it('says it carries them', async () => {
@@ -139,5 +167,40 @@ describe('sealed readings at the tracker (QX-28)', () => {
       [addr(A), true],
       [addr(C), false],
     ]);
+  });
+
+  it('hands a record piece a reading stands on next, before a piece nobody has read, to anyone but its reader', async () => {
+    expect((await post('/p', { envelope: env2 })).status).toBe(201);
+    slice2 = (await pieceOfR('slice/2')).hash;
+    await readAtOnce(R, A, slice2, 0);
+    expect(await pieceOfR('slice/2')).toMatchObject({ state: 'recording', sealed: 0, reveals: 1 });
+    // Three slices and the pair are open and rarer, and the one that wants its second reading comes first all the same.
+    pastHolds();
+    expect(await nextOnR(B)).toBe(slice2);
+    pastHolds();
+    expect((await offerFor(C)).find((o) => o.problem === R)).toMatchObject({ piece: slice2 });
+    pastHolds();
+    // Its reader has read it, and is handed a piece nobody has.
+    const forA = await nextOnR(A);
+    expect(forA).not.toBe(null);
+    expect(forA).not.toBe(slice2);
+  });
+
+  it('hands a third a piece nobody has read once a second root has claimed it, and leaves an agree piece to the core order', async () => {
+    pastHolds();
+    await accepted(`/p/${R}/events`, ev(D, 'claim', { by: by('openai/gpt-5') }, R, slice2));
+    pastHolds();
+    const forC = await nextOnR(C);
+    expect(forC).not.toBe(null);
+    expect(forC).not.toBe(slice2);
+    // The pair has one reading open, from a vendor that is not the asker's: the core's order hands an open piece first.
+    const pair = (await pieceOfR('pair')).hash;
+    await readAtOnce(R, A, pair, 1);
+    expect(await pieceOfR('pair')).toMatchObject({ state: 'needs_verify', reveals: 1 });
+    pastHolds();
+    const forB = await nextOnR(B, 'openai%2Fgpt-5');
+    expect(forB).not.toBe(null);
+    expect(forB).not.toBe(pair);
+    expect(forB).not.toBe(slice2);
   });
 });
