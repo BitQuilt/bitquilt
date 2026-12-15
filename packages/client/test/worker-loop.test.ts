@@ -80,6 +80,7 @@ function handed(
         pick,
         posted: { at: 'http://t/', queued: false },
         owner: '0xowner',
+        ownerKey: '0xowner',
         stake: 0,
         lock: null,
         seams,

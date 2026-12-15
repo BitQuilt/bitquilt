@@ -118,6 +118,7 @@ describe('quilt_next', () => {
       } as unknown as Handed['pick'],
       posted,
       owner: 'Ada',
+      ownerKey: '0x00000000000000000000000000000000000000Ad' as Address,
       stake: 0,
       lock: null,
       seams: [],

@@ -4,11 +4,14 @@
  * under "### The piece next hands over" does not name; the kind's words, five fields the table names, which are the
  * keys of handedJson's `kind` in their order; and the fields it drops, which the table names. The table's fields, less
  * the kind's words and the dropped, with `kind` and the added, are handedJson's keys, no more and no fewer, and a seam
- * handed over is one line of words. packages/tracker/test/protocol-table.test.ts holds the table to the tracker's
- * answer, and cli-text.test.ts holds that the command line prints what handedJson makes.
+ * handed over is one line of words. The sentence after them on the owner is held too: `owner` is the owner's address
+ * while its key has no name and the name once it has taken one, and `owner_key` is the key's address either way.
+ * packages/tracker/test/protocol-table.test.ts holds the table to the tracker's answer, and cli-text.test.ts holds that
+ * the command line prints what handedJson makes.
  */
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import type { Hash } from '@bitquilt/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Seam } from '../src/listings.js';
 import type { Pattern, Quilt } from '../src/quilt.js';
@@ -55,6 +58,9 @@ function tableFields(): string[] {
 }
 
 let server: Server;
+let mk: ReturnType<typeof quiltOver>;
+let owner: Quilt;
+let problem: Hash;
 /** The piece a tracker handed a Quilt, and handedJson's answer over it. */
 let given: Awaited<ReturnType<Quilt['next']>>;
 let handed: Record<string, unknown>;
@@ -62,8 +68,9 @@ let handed: Record<string, unknown>;
 beforeAll(async () => {
   const t = await startTracker();
   server = t.server;
-  const mk = quiltOver(t.base);
-  const problem = (await mk(9).publish(pattern)).hash;
+  mk = quiltOver(t.base);
+  owner = mk(9);
+  problem = (await owner.publish(pattern)).hash;
   given = await mk(1, 'anthropic/claude').next(problem);
   handed = handedJson(given) as unknown as Record<string, unknown>;
 });
@@ -89,6 +96,21 @@ describe('PROTOCOL.md, what `quilt next --json` prints', () => {
     const kept = table.filter((f) => !words.includes(f) && !dropped.includes(f));
     expect(Object.keys(handed).sort()).toEqual([...kept, 'kind', ...added].sort());
     expect(Object.keys(handed.kind as Record<string, unknown>)).toEqual(words);
+  });
+
+  it("gives the owner as a person is told it, and the owner's key beside it", async () => {
+    expect(DOC).toContain(
+      "Its `owner` is the owner as a person is told it, the name the owner's key has taken where it has one and the key's address where it has none, and `owner_key` is that key's address as the envelope gives it",
+    );
+    const key = owner.identity!.address;
+    // The owner's key has taken no name: both say its address.
+    expect(handed.owner).toBe(key);
+    expect(handed.owner_key).toBe(key);
+    // Once it has one, `owner` is the name, and `owner_key` is the key still.
+    await owner.setName('Ada');
+    const afterName = handedJson(await mk(2, 'openai/gpt').next(problem));
+    expect(afterName.owner).toBe('Ada');
+    expect(afterName.owner_key).toBe(key);
   });
 
   it('gives the seams as words', () => {
