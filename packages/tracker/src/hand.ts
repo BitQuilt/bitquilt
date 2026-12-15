@@ -154,7 +154,7 @@ function pairsFirst(pl: ProblemLayer, key: Address, client: Client, at: string, 
 /**
  * QX-28 section 3: "a record piece on which a reading stands and which wants another is handed next, before a piece
  * nobody has read", so a record is not left one reading short while the rest of its problem is read once. The core's
- * order hands the rarest piece first, and a piece with a reading on it is rarer than none that is open.
+ * order hands the rarest piece first, and a piece nobody has read is rarer than one with a reading on it.
  */
 function wantedNext(pl: ProblemLayer, key: Address, client: Client, at: string, exclude: Set<Hash>): Set<Hash> {
   const stands = (v: PieceView) => (pl.byHash.get(v.piece.hash)?.record?.standing.length ?? 0) > 0;
