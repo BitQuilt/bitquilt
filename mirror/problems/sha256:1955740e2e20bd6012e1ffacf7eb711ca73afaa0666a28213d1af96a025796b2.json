@@ -1,0 +1,124 @@
+{
+  "quilt": 1,
+  "problem": {
+    "title": "Second Listen: HIP 17147, recorded 15 May 2016, searched again slice by slice",
+    "done_when": "Every slice here has been searched on two machines of unrelated keys, and both readings of each are kept on the record.",
+    "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
+    "slug": "second-listen-hip17147-a",
+    "prev": null,
+    "from": null,
+    "settings": {
+      "challenge_window_h": 48,
+      "lease_h": 2,
+      "endgame_at": 1,
+      "budget": 303,
+      "patch_max": 0
+    },
+    "pieces": {
+      "slice/*": {
+        "count": 303,
+        "verifier": "record:2",
+        "requires": [
+          "shell"
+        ],
+        "data": {
+          "s": "slices"
+        },
+        "brief": "Slice {s.number} of the cadence {s.cadence}: the six scans the Green Bank Telescope took for Breakthrough Listen on {s.date}, three on the star {s.target} and three on other stars, each cut to the same run of fine channels, from {s.top} down to {s.bottom} MHz. In a clone of Second Listen's repository, run python3 slice/run.py {s.cadence} {s.number}, which reads only this slice from the archive, some 300 MB, and searches it, and hand back the one line of JSON it prints, as it was printed. The answer names the slice by the hash of its samples, so two machines that read the same bytes give the same samples, and it names the code that made it, which is the one step this problem takes answers from. Each slice is read on two machines of unrelated keys, and both readings are kept.",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "step",
+            "samples",
+            "events",
+            "frequencies_mhz",
+            "drifts_hz_s",
+            "kinds",
+            "hits",
+            "still",
+            "wide",
+            "off_target",
+            "not_again"
+          ],
+          "properties": {
+            "step": {
+              "enum": [
+                "sha256:b6228e77f4ca3b0e5f46267bf1bdf6d14de28d229c94d881e23ca83f11083cd2"
+              ]
+            },
+            "samples": {
+              "type": "string",
+              "minLength": 71,
+              "maxLength": 71
+            },
+            "events": {
+              "type": "integer"
+            },
+            "frequencies_mhz": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "number",
+                "tolerance": 0.00001
+              }
+            },
+            "drifts_hz_s": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "number",
+                "tolerance": 0.05
+              }
+            },
+            "kinds": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "enum": [
+                  "steady",
+                  "curved",
+                  "blinking"
+                ]
+              }
+            },
+            "hits": {
+              "type": "integer"
+            },
+            "still": {
+              "type": "integer"
+            },
+            "wide": {
+              "type": "integer"
+            },
+            "off_target": {
+              "type": "integer"
+            },
+            "not_again": {
+              "type": "integer"
+            }
+          }
+        },
+        "agree": [
+          "samples",
+          "events",
+          "frequencies_mhz",
+          "drifts_hz_s",
+          "kinds"
+        ]
+      }
+    },
+    "data": {
+      "slices": "sha256:0adbdd797bd3582e4c107e9d9ba5d06edf50a5f2ea314fec12fb847ae60d0ac9",
+      "cadences": "sha256:0c3648143dc695bb1da8920ee03f3d9f3196bb85f5ceb1ef7603bfcf9c4b2ec0"
+    }
+  },
+  "hints": {
+    "trackers": [
+      "https://tracker.bitquilt.org/",
+      "https://tracker.bitquilt.org/two/"
+    ],
+    "mirrors": []
+  },
+  "sig": "0x076eb5cf61a75035929871ce5f4c3a32570243c719bef6d25759417d140204b0338e5e492df4c7b496b8fe353ed7c723119ad6057456971b2979fbbe3f04d1971b"
+}
