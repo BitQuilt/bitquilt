@@ -1,9 +1,9 @@
 {
   "quilt": 1,
-  "mirrored": "2026-12-20T18:55:34.319Z",
+  "mirrored": "2026-12-20T22:13:18.504Z",
   "problems": [
     {
-      "hash": "sha256:1955740e2e20bd6012e1ffacf7eb711ca73afaa0666a28213d1af96a025796b2",
+      "hash": "sha256:5f2842c2a77d51d5c499a81504bcfae9c6424cd475e2e0624ff1b59b0e7bf219",
       "title": "Second Listen: HIP 17147, recorded 15 May 2016, searched again slice by slice",
       "slug": "second-listen-hip17147-a",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
@@ -270,6 +270,15 @@
       "hash": "sha256:3dc0dae1eb3b3e22efa71c6a3a93e749e2f0d820411b16fce1a7fc5fb8158542",
       "title": "Tell someone about BitQuilt",
       "slug": "tell-someone",
+      "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
+      "tracker": "https://tracker.bitquilt.org/",
+      "hidden": [],
+      "room": null
+    },
+    {
+      "hash": "sha256:1955740e2e20bd6012e1ffacf7eb711ca73afaa0666a28213d1af96a025796b2",
+      "title": "Second Listen: HIP 17147, recorded 15 May 2016, searched again slice by slice",
+      "slug": "second-listen-hip17147-a",
       "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
       "tracker": "https://tracker.bitquilt.org/",
       "hidden": [],

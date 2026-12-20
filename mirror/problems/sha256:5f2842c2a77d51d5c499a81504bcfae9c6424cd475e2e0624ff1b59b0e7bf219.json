@@ -1,0 +1,311 @@
+{
+  "quilt": 1,
+  "problem": {
+    "title": "Second Listen: HIP 17147, recorded 15 May 2016, searched again slice by slice",
+    "done_when": "Every slice here has been searched on two machines of unrelated keys, and both readings of each are kept on the record.",
+    "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
+    "slug": "second-listen-hip17147-a",
+    "prev": "sha256:1955740e2e20bd6012e1ffacf7eb711ca73afaa0666a28213d1af96a025796b2",
+    "from": null,
+    "settings": {
+      "challenge_window_h": 48,
+      "lease_h": 2,
+      "endgame_at": 1,
+      "budget": 303,
+      "patch_max": 0
+    },
+    "pieces": {
+      "slice/*": {
+        "count": 303,
+        "verifier": "record:2",
+        "requires": [
+          "shell"
+        ],
+        "data": {
+          "s": "slices"
+        },
+        "brief": "Slice {s.number} of the cadence {s.cadence}: the six scans the Green Bank Telescope took for Breakthrough Listen on {s.date}, three on the star {s.target} and three on other stars, each cut to the same run of fine channels, from {s.top} down to {s.bottom} MHz. A slice of this problem is read with Second Listen's loop: in a clone of its repository, python3 slice/work.py, handed the path to quilt and this problem's slug, takes the slice and runs reading.py {s.cadence} {s.number}, which first shows that this machine's numbers are every other machine's, then reads only this slice from the archive, some 300 MB, reduces it to a product of at most a megabyte and judges the product. The loop then puts the product, the slice's source and its fast product at the tracker, each under the hash of its bytes, reads them back, and hands the answer back sealed. An answer handed back by hand puts none of the three, so it names bytes nobody can read. The answer names the slice by the hash of its samples, the bytes of the archive it was read from by its source, and what was found in it by its product. It names the reduction that made the product, which is the one reduction this problem takes products from, and the judge that read it. Beside them it names the fast search's own product, of lines drifting faster than the three searches reach, and its reduction and judge. Each slice is read on two machines of unrelated keys, and both readings are kept.",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reduce",
+            "judge",
+            "samples",
+            "source",
+            "product",
+            "events",
+            "frequencies_mhz",
+            "drifts_hz_s",
+            "kinds",
+            "hits",
+            "still",
+            "wide",
+            "off_target",
+            "not_again",
+            "crowded",
+            "unjudged",
+            "planted",
+            "planted_found",
+            "planted_faint",
+            "planted_still",
+            "planted_wide",
+            "planted_off_target",
+            "planted_not_again",
+            "planted_crowded",
+            "planted_unjudged",
+            "fast_reduce",
+            "fast_judge",
+            "fast_product",
+            "fast_events",
+            "fast_frequencies_mhz",
+            "fast_drifts_hz_s",
+            "fast_also",
+            "fast_hits",
+            "fast_off_target",
+            "fast_not_again",
+            "fast_unjudged",
+            "fast_planted_found",
+            "fast_planted_faint",
+            "fast_planted_off_target",
+            "fast_planted_not_again",
+            "fast_planted_unjudged"
+          ],
+          "properties": {
+            "reduce": {
+              "enum": [
+                "sha256:3fd9e0123f1e22bc429892e4d110236a58cd0b30608da58986723407788a2dfa"
+              ]
+            },
+            "judge": {
+              "enum": [
+                "sha256:65e864e6eaf7ca95e97730e89393017b76efb5f343a7ed3ebfe641e10c2fff54"
+              ]
+            },
+            "samples": {
+              "type": "string",
+              "minLength": 71,
+              "maxLength": 71
+            },
+            "source": {
+              "type": "string",
+              "minLength": 71,
+              "maxLength": 71
+            },
+            "product": {
+              "type": "string",
+              "minLength": 71,
+              "maxLength": 71
+            },
+            "events": {
+              "type": "integer"
+            },
+            "frequencies_mhz": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "number"
+              }
+            },
+            "drifts_hz_s": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "number"
+              }
+            },
+            "kinds": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "enum": [
+                  "steady",
+                  "curved",
+                  "blinking"
+                ]
+              }
+            },
+            "hits": {
+              "type": "integer"
+            },
+            "still": {
+              "type": "integer"
+            },
+            "wide": {
+              "type": "integer"
+            },
+            "off_target": {
+              "type": "integer"
+            },
+            "not_again": {
+              "type": "integer"
+            },
+            "crowded": {
+              "type": "integer"
+            },
+            "unjudged": {
+              "type": "integer"
+            },
+            "planted": {
+              "type": "integer"
+            },
+            "planted_found": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "integer"
+              }
+            },
+            "planted_faint": {
+              "type": "integer"
+            },
+            "planted_still": {
+              "type": "integer"
+            },
+            "planted_wide": {
+              "type": "integer"
+            },
+            "planted_off_target": {
+              "type": "integer"
+            },
+            "planted_not_again": {
+              "type": "integer"
+            },
+            "planted_crowded": {
+              "type": "integer"
+            },
+            "planted_unjudged": {
+              "type": "integer"
+            },
+            "fast_reduce": {
+              "enum": [
+                "sha256:5b703c6b1b2cd323b7a78a28ab777ca6fb1b8c0c653100b2adc3482bcf0b405c"
+              ]
+            },
+            "fast_judge": {
+              "enum": [
+                "sha256:8decc5d9d0b004b55b2f5f337c205dc6318a8f72eecad5bd22a424c985a7842c"
+              ]
+            },
+            "fast_product": {
+              "type": "string",
+              "minLength": 71,
+              "maxLength": 71
+            },
+            "fast_events": {
+              "type": "integer"
+            },
+            "fast_frequencies_mhz": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "number"
+              }
+            },
+            "fast_drifts_hz_s": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "number"
+              }
+            },
+            "fast_also": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "maxLength": 22
+              }
+            },
+            "fast_hits": {
+              "type": "integer"
+            },
+            "fast_off_target": {
+              "type": "integer"
+            },
+            "fast_not_again": {
+              "type": "integer"
+            },
+            "fast_unjudged": {
+              "type": "integer"
+            },
+            "fast_planted_found": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "integer"
+              }
+            },
+            "fast_planted_faint": {
+              "type": "integer"
+            },
+            "fast_planted_off_target": {
+              "type": "integer"
+            },
+            "fast_planted_not_again": {
+              "type": "integer"
+            },
+            "fast_planted_unjudged": {
+              "type": "integer"
+            }
+          }
+        },
+        "agree": [
+          "reduce",
+          "judge",
+          "samples",
+          "source",
+          "product",
+          "events",
+          "frequencies_mhz",
+          "drifts_hz_s",
+          "kinds",
+          "hits",
+          "still",
+          "wide",
+          "off_target",
+          "not_again",
+          "crowded",
+          "unjudged",
+          "planted",
+          "planted_found",
+          "planted_faint",
+          "planted_still",
+          "planted_wide",
+          "planted_off_target",
+          "planted_not_again",
+          "planted_crowded",
+          "planted_unjudged",
+          "fast_reduce",
+          "fast_judge",
+          "fast_product",
+          "fast_events",
+          "fast_frequencies_mhz",
+          "fast_drifts_hz_s",
+          "fast_also",
+          "fast_hits",
+          "fast_off_target",
+          "fast_not_again",
+          "fast_unjudged",
+          "fast_planted_found",
+          "fast_planted_faint",
+          "fast_planted_off_target",
+          "fast_planted_not_again",
+          "fast_planted_unjudged"
+        ]
+      }
+    },
+    "data": {
+      "slices": "sha256:0adbdd797bd3582e4c107e9d9ba5d06edf50a5f2ea314fec12fb847ae60d0ac9",
+      "cadences": "sha256:0c3648143dc695bb1da8920ee03f3d9f3196bb85f5ceb1ef7603bfcf9c4b2ec0"
+    }
+  },
+  "hints": {
+    "trackers": [
+      "https://tracker.bitquilt.org/",
+      "https://tracker.bitquilt.org/two/"
+    ],
+    "mirrors": []
+  },
+  "sig": "0xc448617340af0d2acbf5fe48c57fe0ee55a1ab7c59fc14a332f1bcea3c100a6376dfca60696abb21c3d0908e7ad1f3ec5fcbcb04993beedbf47b2607602e7d5c1c"
+}
