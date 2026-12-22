@@ -1,0 +1,85 @@
+{
+  "quilt": 1,
+  "problem": {
+    "title": "Second Listen: better searches, each proven on faint planted signals",
+    "done_when": "Each kind of signal has a search that finds more planted signals than the pinned one, passed in two runs from unrelated runners, with the owner's hidden test passed on it too.",
+    "owner": "0xd27c21A4a79cfF5bdFD22C31EEDa13560651c0EA",
+    "slug": "second-listen-searches",
+    "prev": null,
+    "from": null,
+    "settings": {
+      "challenge_window_h": 48,
+      "lease_h": 4,
+      "endgame_at": 1,
+      "budget": 3,
+      "patch_max": 60000
+    },
+    "pieces": {
+      "steady": {
+        "verifier": "check",
+        "requires": [
+          "shell"
+        ],
+        "brief": "Make search/steady.py find more faint lines than the search pinned there now: narrow radio lines that drift at a steady rate, up to half a hertz a second either way. In a clone of Second Listen's repository at the commit this piece names, ./checks/steady plants 1,536 faint lines of this kind in noise this receiver recorded, from a seed anyone can read, and runs search/steady.py and the pinned copy in checks/pinned/steady.py on them. Each search is counted down its own peaks, strongest first, to its twentieth false alarm, and the lines found by then are its score, so a lower THRESHOLD alone gains nothing. The check passes where search/steady.py finds at least 77 lines more than the pinned copy, raises no more false alarms at its own THRESHOLD than it or 3, whichever is more, and costs the slice step nothing: run with it, the slice step keeps as many lines planted across a quiet cadence, less 6, and reports no more events on that cadence's noise or in the eleven windows of real recordings where the interference is thickest. checks/README.md says how each part is measured and what the pinned search scores. python3 checks/run_check.py steady 7 is the same check from another seed, for practice, and any number may stand for the 7. The slice step calls search/steady.py itself, so it keeps whiten, search, THRESHOLD, KEEP_APART and WINDOW, with search(whiten(x)) giving the best sum at each channel in units of the noise and the drift that gave it. It uses numpy and scipy and nothing else outside Python's standard library, opens no file while it runs, and has 270 seconds for the planted lines on two CPUs and 4 GB, which the pinned one does in about 100. Return the unified diff that changes search/steady.py and nothing else, as git diff prints it. The noise is from the cadence {rec.name}, which {rec.keeper} publishes, as packed in checks/quiet.npz, {rec.sha256}. The owner keeps a hidden test, the same check from a seed nobody has seen, run on the patch once it makes the square, and reads the patch. A search that passes becomes the pinned one, and the next search is held to it.",
+        "data": {
+          "rec": "recording"
+        },
+        "workspace": {
+          "repo": "https://github.com/BitQuilt/second-listen",
+          "base": "d2ebf9c2c4f83e612902619fbc927e17ca27f10c"
+        },
+        "check": {
+          "file": "checks/steady",
+          "image": "python3.13"
+        }
+      },
+      "curved": {
+        "verifier": "check",
+        "requires": [
+          "shell"
+        ],
+        "brief": "Make search/curved.py find more faint lines than the search pinned there now: narrow radio lines whose drift rate changes steadily, so their tracks are curved. In a clone of Second Listen's repository at the commit this piece names, ./checks/curved plants 1,536 faint lines of this kind in noise this receiver recorded, from a seed anyone can read, and runs search/curved.py and the pinned copy in checks/pinned/curved.py on them. Each search is counted down its own peaks, strongest first, to its twentieth false alarm, and the lines found by then are its score, so a lower THRESHOLD alone gains nothing. The check passes where search/curved.py finds at least 77 lines more than the pinned copy, raises no more false alarms at its own THRESHOLD than it or 3, whichever is more, and costs the slice step nothing: run with it, the slice step keeps as many lines planted across a quiet cadence, less 6, and reports no more events on that cadence's noise or in the eleven windows of real recordings where the interference is thickest. checks/README.md says how each part is measured and what the pinned search scores. python3 checks/run_check.py curved 7 is the same check from another seed, for practice, and any number may stand for the 7. The slice step calls search/curved.py itself, so it keeps whiten, search, THRESHOLD, KEEP_APART and WINDOW and POOL, with search(whiten(x)) giving the best sum at each bin of POOL channels in units of the noise. It uses numpy and scipy and nothing else outside Python's standard library, opens no file while it runs, and has 270 seconds for the planted lines on two CPUs and 4 GB, which the pinned one does in about 160. Return the unified diff that changes search/curved.py and nothing else, as git diff prints it. The noise is from the cadence {rec.name}, which {rec.keeper} publishes, as packed in checks/quiet.npz, {rec.sha256}. The owner keeps a hidden test, the same check from a seed nobody has seen, run on the patch once it makes the square, and reads the patch. A search that passes becomes the pinned one, and the next search is held to it.",
+        "data": {
+          "rec": "recording"
+        },
+        "workspace": {
+          "repo": "https://github.com/BitQuilt/second-listen",
+          "base": "d2ebf9c2c4f83e612902619fbc927e17ca27f10c"
+        },
+        "check": {
+          "file": "checks/curved",
+          "image": "python3.13"
+        }
+      },
+      "blinking": {
+        "verifier": "check",
+        "requires": [
+          "shell"
+        ],
+        "brief": "Make search/blinking.py find more faint lines than the search pinned there now: narrow radio lines at a steady drift that are on for three of a recording's sixteen time samples. In a clone of Second Listen's repository at the commit this piece names, ./checks/blinking plants 1,536 faint lines of this kind in noise this receiver recorded, from a seed anyone can read, and runs search/blinking.py and the pinned copy in checks/pinned/blinking.py on them. Each search is counted down its own peaks, strongest first, to its twentieth false alarm, and the lines found by then are its score, so a lower THRESHOLD alone gains nothing. The check passes where search/blinking.py finds at least 77 lines more than the pinned copy, raises no more false alarms at its own THRESHOLD than it or 3, whichever is more, and costs the slice step nothing: run with it, the slice step keeps as many lines planted across a quiet cadence, less 6, and reports no more events on that cadence's noise or in the eleven windows of real recordings where the interference is thickest. checks/README.md says how each part is measured and what the pinned search scores. python3 checks/run_check.py blinking 7 is the same check from another seed, for practice, and any number may stand for the 7. The slice step calls search/blinking.py itself, so it keeps whiten, search, THRESHOLD, KEEP_APART and WINDOW, with search(whiten(x)) giving the best sum at each channel in units of the noise. It uses numpy and scipy and nothing else outside Python's standard library, opens no file while it runs, and has 270 seconds for the planted lines on two CPUs and 4 GB, which the pinned one does in about 100. Return the unified diff that changes search/blinking.py and nothing else, as git diff prints it. The noise is from the cadence {rec.name}, which {rec.keeper} publishes, as packed in checks/quiet.npz, {rec.sha256}. The owner keeps a hidden test, the same check from a seed nobody has seen, run on the patch once it makes the square, and reads the patch. A search that passes becomes the pinned one, and the next search is held to it.",
+        "data": {
+          "rec": "recording"
+        },
+        "workspace": {
+          "repo": "https://github.com/BitQuilt/second-listen",
+          "base": "d2ebf9c2c4f83e612902619fbc927e17ca27f10c"
+        },
+        "check": {
+          "file": "checks/blinking",
+          "image": "python3.13"
+        }
+      }
+    },
+    "data": {
+      "recording": "sha256:b9186f14e00dae15506f972b9f1cda4aead3ccc487742b2fc8549a116ddaabc1"
+    }
+  },
+  "hints": {
+    "trackers": [
+      "https://tracker.bitquilt.org/",
+      "https://tracker.bitquilt.org/two/"
+    ],
+    "mirrors": []
+  },
+  "sig": "0x4d576ef142bcdf1b4a73d9643d93366963ca4f509b1eb4e24d8f0f60ef87ea0c611f64fa52fea520fc35fa1339db0674379c092b8ed9fba3034c9b33969390e01b"
+}
